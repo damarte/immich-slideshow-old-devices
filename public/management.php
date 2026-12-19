@@ -56,26 +56,45 @@ if (!is_string($csrf_token) || $csrf_token === '') {
     $_SESSION['csrf_token'] = $csrf_token;
 }
 
-$message = '';
+$message = ManagementFlash::pull() ?? '';
+$diagnostics = null;
+$action = '';
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && is_string($_POST['action'])) {
+    $action = $_POST['action'];
+}
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'update') {
+if ($action === 'update' || $action === 'reset' || $action === 'diagnostics') {
     if (!ManagementAuth::verifyCsrfToken($csrf_token, $_POST['csrf_token'] ?? null)) {
         http_response_code(403);
         $message = 'Error: Invalid or missing CSRF token. Reload the page and try again.';
-    } else {
+    } elseif ($action === 'update') {
         $settings = ManagementSettings::fromPost($_POST);
 
         if (!$settings->isValid()) {
-            $message = $settings->error;
+            $message = (string)$settings->error;
         } else {
             try {
                 Configuration::save($settings->toConfiguration());
-                $message = 'Settings saved';
+                ManagementFlash::set('Settings saved');
+                header('Location: management.php', true, 303);
+                exit;
             } catch (Throwable $e) {
                 error_log('Unable to save configuration: ' . $e->getMessage());
                 $message = 'Error: Unable to save configuration';
             }
         }
+    } elseif ($action === 'reset') {
+        try {
+            Configuration::delete();
+            ManagementFlash::set('Saved settings removed; using environment configuration');
+            header('Location: management.php', true, 303);
+            exit;
+        } catch (Throwable $e) {
+            error_log('Unable to reset configuration: ' . $e->getMessage());
+            $message = 'Error: Unable to reset configuration';
+        }
+    } else {
+        $diagnostics = (new ImmichDiagnostics($configuration))->run();
     }
 }
 
@@ -141,44 +160,85 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
 </head>
 <body>
 <div class="container">
+    <?php if (!$auth->isEnabled()): ?>
+        <div id="auth-warning" class="alert alert-warning" role="alert">
+            <strong>Warning:</strong> Management authentication is disabled because MANAGEMENT_USER and MANAGEMENT_PASSWORD are not set. Anyone who can reach this page can change the slideshow settings. Set both variables to protect it.
+        </div>
+    <?php endif; ?>
+
     <?php if ($message): ?>
         <div id="status-message" class="alert <?= (strpos($message, 'Error') !== false) ? 'alert-error' : 'alert-success' ?>">
             <?= htmlspecialchars($message) ?>
         </div>
     <?php endif; ?>
 
-    <h1>Select albums</h1>
+    <div class="top-bar">
+        <h1>Select albums</h1>
+        <div class="top-actions">
+            <a class="btn-secondary" href="./" target="_blank" rel="noopener">Open slideshow</a>
+            <form method="POST" class="diagnostics-form">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                <button type="submit" name="action" value="diagnostics" class="btn-secondary">Test Immich connection</button>
+            </form>
+        </div>
+    </div>
+
+    <?php if ($diagnostics !== null): ?>
+        <section id="diagnostics" class="diagnostics">
+            <h2>Connection diagnostics</h2>
+            <ul>
+                <?php foreach ($diagnostics as $check): ?>
+                    <li class="<?= $check['ok'] ? 'diag-ok' : 'diag-error' ?>">
+                        <?= htmlspecialchars($check['label']) ?>: <strong><?= $check['ok'] ? 'OK' : 'Failed' ?></strong>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
+
+    <div class="album-toolbar">
+        <input type="search" id="album-filter" placeholder="Search albums..." aria-label="Search albums">
+        <div class="album-toolbar-actions">
+            <button type="button" id="select-visible" class="btn-secondary">Select visible</button>
+            <button type="button" id="clear-visible" class="btn-secondary">Clear visible</button>
+        </div>
+        <span id="selection-count" class="selection-count" aria-live="polite"></span>
+    </div>
+
     <form method="POST">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
         <div class="album-grid">
             <?php
                 $favorites_id = Configuration::FAVORITES_ID;
                 $favorites_thumbnail = $favorites_thumbnail_asset_id
-                    ? "thumbnail.php?asset=$favorites_thumbnail_asset_id"
+                    ? 'thumbnail.php?asset=' . rawurlencode($favorites_thumbnail_asset_id)
                     : 'assets/apple-icon-180.png';
                 $favorites_checked = in_array($favorites_id, $album_ids) ? 'checked' : '';
             ?>
-            <label for="<?= $favorites_id ?>">
+            <label for="<?= $favorites_id ?>" class="album-option">
                 <input type="checkbox" name="album_ids[]" id="<?= $favorites_id ?>" value="<?= $favorites_id ?>" class="album-checkbox" <?= $favorites_checked ?>>
                 <div class="album-card">
                     <div class="checkmark">✓</div>
-                    <img src="<?= $favorites_thumbnail ?>" loading="lazy">
+                    <img src="<?= htmlspecialchars($favorites_thumbnail) ?>" loading="lazy" alt="">
                     <p>⭐ Favorites</p>
                 </div>
             </label>
             <?php foreach ($albums as $album):
+                $albumId = (string)$album['id'];
                 $assetId = $album['albumThumbnailAssetId'] ?? null;
-                $thumbnailUrl = $assetId ? "thumbnail.php?asset=$assetId" : '';
-                
+                $thumbnailUrl = $assetId
+                    ? 'thumbnail.php?asset=' . rawurlencode((string)$assetId)
+                    : 'assets/apple-icon-180.png';
+
                 // Check if THIS album ID exists in our saved array
-                $checked = in_array($album['id'], $album_ids) ? 'checked' : '';
+                $checked = in_array($albumId, $album_ids) ? 'checked' : '';
             ?>
-                <label for="<?= $album['id'] ?>">
-                    <input type="checkbox" name="album_ids[]" id="<?= $album['id'] ?>" value="<?= $album['id'] ?>" class="album-checkbox" <?= $checked ?>>
+                <label for="<?= htmlspecialchars($albumId) ?>" class="album-option">
+                    <input type="checkbox" name="album_ids[]" id="<?= htmlspecialchars($albumId) ?>" value="<?= htmlspecialchars($albumId) ?>" class="album-checkbox" <?= $checked ?>>
                     <div class="album-card">
                         <div class="checkmark">✓</div>
-                        <img src="<?= $thumbnailUrl ?>" loading="lazy">
-                        <p><?= htmlspecialchars($album['albumName']) ?></p>
+                        <img src="<?= htmlspecialchars($thumbnailUrl) ?>" loading="lazy" alt="">
+                        <p><?= htmlspecialchars((string)$album['albumName']) ?></p>
                     </div>
                 </label>
             <?php endforeach; ?>
@@ -192,6 +252,7 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
         </div>
 
         <div class="footer">
+            <div class="field-error" id="selection-error" role="alert"></div>
             <div class="flex">
                 <div class="flex" style="flex:1; flex-direction: column;">
                     <label for="duration">Duration (seconds)</label>
@@ -267,7 +328,8 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
                 </div>
             </div>
             <div class="flex">
-                <button type="submit" name="action" value="update" class="btn-update" onclick="return validateSelection()" style="flex-grow: 1;">Save settings</button>
+                <button type="submit" name="action" value="update" class="btn-update" onclick="return validateSelection()">Save settings</button>
+                <button type="submit" name="action" value="reset" class="btn-reset" onclick="return confirm('Remove saved settings and use the environment configuration?')">Reset to environment</button>
             </div>
         </div>
     </form>
@@ -279,26 +341,76 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
         document.getElementById('active_to').disabled = !on;
     }
 
+    function updateSelectionCount() {
+        const checkboxes = document.querySelectorAll('.album-checkbox');
+        let checked = 0;
+        checkboxes.forEach(function (checkbox) {
+            if (checkbox.checked) checked++;
+        });
+        const count = document.getElementById('selection-count');
+        if (count) {
+            count.textContent = checked + ' of ' + checkboxes.length + ' album' + (checkboxes.length === 1 ? '' : 's') + ' selected';
+        }
+    }
+
+    function clearSelectionError() {
+        const error = document.getElementById('selection-error');
+        if (error) {
+            error.textContent = '';
+        }
+    }
+
+    function filterAlbums() {
+        const query = document.getElementById('album-filter').value.toLowerCase().trim();
+        document.querySelectorAll('.album-option').forEach(function (option) {
+            const name = (option.querySelector('p').textContent || '').toLowerCase();
+            if (query === '' || name.indexOf(query) !== -1) {
+                option.classList.remove('is-hidden');
+            } else {
+                option.classList.add('is-hidden');
+            }
+        });
+    }
+
+    function setVisibleSelection(checked) {
+        document.querySelectorAll('.album-option').forEach(function (option) {
+            if (!option.classList.contains('is-hidden')) {
+                const checkbox = option.querySelector('.album-checkbox');
+                if (checkbox) {
+                    checkbox.checked = checked;
+                }
+            }
+        });
+        clearSelectionError();
+        updateSelectionCount();
+    }
+
     function validateSelection() {
         const checkedCount = document.querySelectorAll('.album-checkbox:checked').length;
         const extra = document.getElementById('extra_sources').value.trim();
+        const error = document.getElementById('selection-error');
         if (checkedCount === 0 && extra === '') {
-            alert("Please select at least one album or add a source before saving");
-            return false; // Prevents the form from submitting
+            if (error) {
+                error.textContent = 'Please select at least one album or add a source before saving.';
+            }
+            return false;
         }
+        clearSelectionError();
         return true;
     }
 
     function colorNameToHex(color) {
-        const temp = document.createElement("div");
+        const temp = document.createElement('div');
         temp.style.color = color;
         document.body.appendChild(temp);
-        
+
         const style = window.getComputedStyle(temp).color;
         document.body.removeChild(temp);
-        
+
         const rgb = style.match(/\d+/g).map(Number);
-        return "#" + rgb.map(x => x.toString(16).padStart(2, '0')).join('');
+        return '#' + rgb.map(function (x) {
+            return x.toString(16).padStart(2, '0');
+        }).join('');
     }
 
     // Wait for the page to load
@@ -306,14 +418,14 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
         const message = document.getElementById('status-message');
         if (message) {
             // Wait 3 seconds, then start fading
-            setTimeout(() => {
-                message.style.transition = "opacity 1s ease";
-                message.style.opacity = "0";
-                
+            setTimeout(function () {
+                message.style.transition = 'opacity 1s ease';
+                message.style.opacity = '0';
+
                 // Fully remove it from the layout after the fade
-                setTimeout(() => {
-                    message.style.display = "none";
-                }, 1000); 
+                setTimeout(function () {
+                    message.style.display = 'none';
+                }, 1000);
             }, 3000);
         }
 
@@ -321,6 +433,30 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
 
         const hex = colorNameToHex("<?= $background_color ?>");
         document.querySelector('#background_color').value = hex;
+
+        const filter = document.getElementById('album-filter');
+        if (filter) {
+            filter.addEventListener('input', filterAlbums);
+        }
+        const selectVisible = document.getElementById('select-visible');
+        if (selectVisible) {
+            selectVisible.addEventListener('click', function () { setVisibleSelection(true); });
+        }
+        const clearVisible = document.getElementById('clear-visible');
+        if (clearVisible) {
+            clearVisible.addEventListener('click', function () { setVisibleSelection(false); });
+        }
+        document.querySelectorAll('.album-checkbox').forEach(function (checkbox) {
+            checkbox.addEventListener('change', function () {
+                clearSelectionError();
+                updateSelectionCount();
+            });
+        });
+        const extraSources = document.getElementById('extra_sources');
+        if (extraSources) {
+            extraSources.addEventListener('input', clearSelectionError);
+        }
+        updateSelectionCount();
     });
 </script>
 </body>

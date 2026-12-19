@@ -135,7 +135,7 @@ A [`Makefile`](Makefile) wraps the common Docker workflows so no local PHP or Co
 
 The test suite uses PHPUnit:
 
-- **Unit tests** cover `Configuration` (including atomic saves), `ImmichApi` (with a fake HTTP client and asset ID validation), shared defaults/validation (`SettingsSchema`), image dimension limits and thumbnail pass-through, `CurlHttpClient` timeouts, `ManagementAuth` (Basic auth and CSRF), source parsing (`SourceParser`), color parsing (`Color`), slideshow options/service/controller, `ActiveHours`, management form validation (`ManagementSettings`), image cropping/encoding (`ImageProcessor`), and the Nginx/Docker/entrypoint configuration guardrails.
+- **Unit tests** cover `Configuration` (including atomic saves and deleting overrides), `ImmichApi` (with a fake HTTP client and asset ID validation), shared defaults/validation (`SettingsSchema`), Immich connection diagnostics (`ImmichDiagnostics`), management flash messages and auth (`ManagementFlash`, `ManagementAuth`), image dimension limits and thumbnail pass-through, `CurlHttpClient` timeouts, source parsing (`SourceParser`), color parsing (`Color`), slideshow options/service/controller, `ActiveHours`, management form validation (`ManagementSettings`), image cropping/encoding (`ImageProcessor`), and the Nginx/Docker/entrypoint configuration guardrails.
 - **Integration tests** are a small end-to-end layer: they start the application with PHP's built-in server against a fake Immich API (`tests/fixtures/mock-immich.php`) and check the HTTP endpoints (`index.php`, `management.php`, `proxy.php`, `thumbnail.php`, `info.php`, `healthz.php`, `ready.php`): status codes, headers, sample rendering and error handling. Detailed parsing/validation cases live in the unit tests, so the full suite typically runs in under a second in the Docker test image.
 
 The slideshow page (`index.php`, `assets/main.js` and `assets/main.css`) is kept compatible with old browsers (ES5, iOS 9 / Android 4.4). The guardrail tests fail if inline JS or `main.js` starts using modern syntax/APIs or if `main.css` introduces unsupported layout features. Run them alone with:
@@ -255,11 +255,20 @@ http://localhost:8080/management.php
 
 The album grid includes a special "⭐ Favorites" card that shows your Immich favorites in the slideshow, selectable like any other album.
 
+The management page also includes:
+
+- **Album search** plus **Select visible** / **Clear visible** buttons and a selected-album counter.
+- Inline validation instead of browser alerts.
+- An **Open slideshow** link to preview the saved configuration.
+- **Test Immich connection** to check reachability and the `album.read`, `asset.read` and `tag.read` permissions.
+- **Reset to environment** to remove `config.json` and fall back to the environment/Compose configuration.
+- **Post/Redirect/Get** after saving or resetting, so refreshing the page does not submit the form again.
+
 Forms include a CSRF token and the page is sent with `Cache-Control: no-store`.
 
 ### Securing the management UI
 
-Without credentials, anyone who can reach the app on port 8080 can change the slideshow settings. Set `MANAGEMENT_USER` and `MANAGEMENT_PASSWORD` together to enable HTTP Basic authentication (if only one is set, the management page fails closed with `503`). Prefer a `password_hash()` output for the password, and serve the app over HTTPS or put it behind a reverse proxy that terminates TLS.
+Without credentials, anyone who can reach the app on port 8080 can change the slideshow settings. Set `MANAGEMENT_USER` and `MANAGEMENT_PASSWORD` together to enable HTTP Basic authentication (if only one is set, the management page fails closed with `503`). When both are empty or unset, the management page shows a warning banner at the top and the Docker entrypoint logs a warning at startup; partial configuration also logs a startup warning. Prefer a `password_hash()` output for the password, and serve the app over HTTPS or put it behind a reverse proxy that terminates TLS.
 
 For example:
 
@@ -283,6 +292,7 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 - `GET /ready.php` is an optional readiness probe that verifies Immich is reachable with the configured API key (using a short timeout) and returns `200 {"status":"ok"}` or `503 {"status":"unavailable"}` without internal details. It requires `album.read` permission on the API key.
 - The Docker image includes a `HEALTHCHECK` that calls `/healthz.php`, so a temporary Immich outage does not restart the container.
 - If the slideshow cannot fetch photos, it returns `503` with `Retry-After: 15` and a minimal ES5-compatible page that refreshes itself every 15 seconds, keeping the configured background and status bar style.
+- Failed slide images are skipped immediately instead of waiting for the slide duration; if every photo fails, the slideshow stops on a placeholder image rather than entering a reload loop.
 - The Docker entrypoint supervises Nginx and PHP-FPM: if either process exits, the other is stopped and the container exits with a non-zero status so Docker can restart it.
 
 ## Query Parameters

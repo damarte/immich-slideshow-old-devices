@@ -45,6 +45,36 @@ final class ManagementTest extends IntegrationTestCase {
         $this->assertStringContainsString('colorNameToHex("#000000")', $response->body);
     }
 
+    public function testPageShowsWarningBannerWhenAuthIsDisabled(): void {
+        $app = $this->startApp();
+
+        $response = Http::get($app->url('/management.php'));
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('id="auth-warning"', $response->body);
+        $this->assertStringContainsString('alert-warning', $response->body);
+        $this->assertStringContainsString('Management authentication is disabled', $response->body);
+        $this->assertStringContainsString('MANAGEMENT_USER and MANAGEMENT_PASSWORD', $response->body);
+    }
+
+    public function testPageHasAlbumToolsDiagnosticsAndSlideshowLink(): void {
+        $app = $this->startApp();
+
+        $response = Http::get($app->url('/management.php'));
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('id="album-filter"', $response->body);
+        $this->assertStringContainsString('id="select-visible"', $response->body);
+        $this->assertStringContainsString('id="clear-visible"', $response->body);
+        $this->assertStringContainsString('id="selection-count"', $response->body);
+        $this->assertStringContainsString('id="selection-error"', $response->body);
+        $this->assertStringContainsString('class="album-option"', $response->body);
+        $this->assertStringContainsString('href="./"', $response->body);
+        $this->assertStringContainsString('value="reset"', $response->body);
+        $this->assertStringContainsString('value="diagnostics"', $response->body);
+        $this->assertStringNotContainsString('alert("Please select', $response->body);
+    }
+
     public function testPageShowsErrorWhenImmichFails(): void {
         $app = $this->startApp(['IMMICH_API_KEY' => 'invalid-key']);
 
@@ -55,7 +85,7 @@ final class ManagementTest extends IntegrationTestCase {
         $this->assertStringNotContainsString('Invalid API key', $response->body);
     }
 
-    public function testPostUpdateSavesNormalizedConfiguration(): void {
+    public function testPostUpdateRedirectsAndSavesNormalizedConfiguration(): void {
         $app = $this->startApp();
         [$token, $cookie] = $this->csrfFromPage($app);
 
@@ -77,9 +107,15 @@ final class ManagementTest extends IntegrationTestCase {
             'active_to' => '23:00',
         ], ['Cookie: ' . $cookie]);
 
-        $response->assertStatus(200);
-        $this->assertStringContainsString('Settings saved', $response->body);
+        $response->assertStatus(303);
+        $this->assertStringContainsString('management.php', (string)$response->header('location'));
         $this->assertStringContainsString('no-store', (string)$response->header('cache-control'));
+
+        $page = Http::get($app->url('/management.php'), ['Cookie: ' . $cookie]);
+        $page->assertStatus(200);
+        $this->assertStringContainsString('Settings saved', $page->body);
+        $this->assertStringContainsString('alert-success', $page->body);
+
         $this->assertSame([
             'ALBUM_ID' => 'album-1,favorites,tag:Family,since:2024-01-01',
             'CAROUSEL_DURATION' => 8,
@@ -117,6 +153,85 @@ final class ManagementTest extends IntegrationTestCase {
         $this->assertNull($app->readConfig());
     }
 
+    public function testResetRemovesSavedConfigurationAndUsesEnvironment(): void {
+        $app = $this->startApp(
+            ['ALBUM_ID' => 'album-1'],
+            ['ALBUM_ID' => 'favorites', 'CAROUSEL_DURATION' => 9]
+        );
+        [$token, $cookie] = $this->csrfFromPage($app);
+        $this->assertSame('favorites', $app->readConfig()['ALBUM_ID'] ?? null);
+
+        $response = Http::post(
+            $app->url('/management.php'),
+            ['csrf_token' => $token, 'action' => 'reset'],
+            ['Cookie: ' . $cookie]
+        );
+
+        $response->assertStatus(303);
+        $this->assertStringContainsString('management.php', (string)$response->header('location'));
+
+        $page = Http::get($app->url('/management.php'), ['Cookie: ' . $cookie]);
+        $page->assertStatus(200);
+        $this->assertStringContainsString('Saved settings removed; using environment configuration', $page->body);
+        $this->assertNull($app->readConfig());
+        $this->assertMatchesRegularExpression('/id="album-1"[^>]*checked/', $page->body);
+        $this->assertStringContainsString('name="duration" id="duration" value="5"', $page->body);
+    }
+
+    public function testResetRequiresValidCsrfToken(): void {
+        $app = $this->startApp([], ['ALBUM_ID' => 'album-1']);
+        [$token, $cookie] = $this->csrfFromPage($app);
+
+        $response = Http::post(
+            $app->url('/management.php'),
+            ['action' => 'reset'],
+            ['Cookie: ' . $cookie]
+        );
+
+        $response->assertStatus(403);
+        $this->assertStringContainsString('Invalid or missing CSRF token', $response->body);
+        $this->assertSame('album-1', $app->readConfig()['ALBUM_ID'] ?? null);
+    }
+
+    public function testDiagnosticsReportsAllChecksOk(): void {
+        $app = $this->startApp();
+        [$token, $cookie] = $this->csrfFromPage($app);
+
+        $response = Http::post(
+            $app->url('/management.php'),
+            ['csrf_token' => $token, 'action' => 'diagnostics'],
+            ['Cookie: ' . $cookie]
+        );
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('id="diagnostics"', $response->body);
+        $this->assertStringContainsString('Immich reachable and album.read permission', $response->body);
+        $this->assertStringContainsString('Search assets (asset.read permission)', $response->body);
+        $this->assertStringContainsString('List tags (tag.read permission)', $response->body);
+        $this->assertStringContainsString('diag-ok', $response->body);
+        $this->assertStringNotContainsString('diag-error', $response->body);
+
+        $paths = array_column($this->mock->requests(), 'path');
+        $this->assertContains('/api/albums', $paths);
+        $this->assertContains('/api/search/metadata', $paths);
+        $this->assertContains('/api/tags', $paths);
+    }
+
+    public function testDiagnosticsRequiresValidCsrfToken(): void {
+        $app = $this->startApp();
+        [, $cookie] = $this->csrfFromPage($app);
+
+        $response = Http::post(
+            $app->url('/management.php'),
+            ['action' => 'diagnostics'],
+            ['Cookie: ' . $cookie]
+        );
+
+        $response->assertStatus(403);
+        $this->assertStringContainsString('Invalid or missing CSRF token', $response->body);
+        $this->assertStringNotContainsString('id="diagnostics"', $response->body);
+    }
+
     public function testManagementPageIsProtectedByOptionalBasicAuth(): void {
         $app = $this->startApp([
             'MANAGEMENT_USER' => 'admin',
@@ -135,6 +250,7 @@ final class ManagementTest extends IntegrationTestCase {
         $authorized = Http::get($app->url('/management.php'), ['Authorization: Basic ' . base64_encode('admin:secret')]);
         $authorized->assertStatus(200);
         $this->assertStringContainsString('Select albums', $authorized->body);
+        $this->assertStringNotContainsString('id="auth-warning"', $authorized->body);
     }
 
     public function testMisconfiguredManagementAuthFailsClosed(): void {
@@ -148,6 +264,22 @@ final class ManagementTest extends IntegrationTestCase {
         $response->assertStatus(503);
         $this->assertStringContainsString('authentication is misconfigured', $response->body);
         $this->assertStringNotContainsString('Select albums', $response->body);
+    }
+
+    public function testPostInvalidSelectionReturnsValidationMessage(): void {
+        $app = $this->startApp();
+        [$token, $cookie] = $this->csrfFromPage($app);
+
+        $response = Http::post($app->url('/management.php'), [
+            'csrf_token' => $token,
+            'action' => 'update',
+            'album_ids' => [],
+            'extra_sources' => '',
+        ], ['Cookie: ' . $cookie]);
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('You must select at least one album or add a source', $response->body);
+        $this->assertNull($app->readConfig());
     }
 
     /**

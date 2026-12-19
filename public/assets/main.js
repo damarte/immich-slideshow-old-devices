@@ -18,6 +18,9 @@ var infoCache = {};
 var activeStart = null;
 var activeEnd = null;
 var sleeping = false;
+var stopped = false;
+var imageFailureCount = 0;
+var transitionTimeoutId = null;
 
 /**
  * Initializes the slideshow
@@ -54,21 +57,20 @@ function initSlideshow(config) {
     
     // Initialize slideshow if there are photos
     if (totalPhotos > 0) {
+        currentImg.addEventListener('error', handleImageError);
+        currentImg.addEventListener('load', handleImageLoad);
+        nextImg.addEventListener('error', handleImageError);
+        nextImg.addEventListener('load', handleImageLoad);
+
         // Show first image
-        currentImg.src = buildProxyUrl(photos[0].id);
+        loadImage(currentImg, photos[0].id);
         currentImg.className = 'active';
         showPhotoInfo(photos[0].id);
-        currentImg.addEventListener("error", function () {
-            this.src = '/assets/apple-icon-180.png';
-        });
 
         // Preload second image if available
         if (totalPhotos > 1) {
-            nextImg.src = buildProxyUrl(photos[1].id);
+            loadImage(nextImg, photos[1].id);
             loadPhotoInfo(photos[1].id);
-            nextImg.addEventListener("error", function () {
-                this.src = '/assets/apple-icon-180.png';
-            });
         }
 
         // Add click handler for pause/play
@@ -77,6 +79,101 @@ function initSlideshow(config) {
         // Start slideshow
         scheduleNextTransition();
     }
+}
+
+/**
+ * Starts loading an asset into an image element and tracks its state.
+ */
+function loadImage(img, assetId) {
+    img._assetId = assetId;
+    img._loaded = false;
+    img._failed = false;
+    img.src = buildProxyUrl(assetId);
+}
+
+function handleImageLoad() {
+    this._loaded = true;
+    this._failed = false;
+    if (!stopped) {
+        imageFailureCount = 0;
+    }
+}
+
+function handleImageError() {
+    if (this._failed) return;
+    this._failed = true;
+    this._loaded = false;
+    if (this === currentImg) {
+        skipFailedPhoto();
+    }
+}
+
+/**
+ * Clears pending slide and transition timers.
+ */
+function clearScheduledTimers() {
+    if (typeof timeoutId !== 'undefined' && timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+    }
+    if (transitionTimeoutId) {
+        clearTimeout(transitionTimeoutId);
+        transitionTimeoutId = null;
+    }
+}
+
+/**
+ * Skips a photo whose image failed to load without waiting for the slide timer.
+ */
+function skipFailedPhoto() {
+    if (stopped || sleeping || totalPhotos === 0) return;
+    imageFailureCount++;
+    clearScheduledTimers();
+    isTransitioning = false;
+
+    if (imageFailureCount >= totalPhotos || totalPhotos === 1) {
+        stopped = true;
+        currentImg.className = 'active';
+        currentImg._assetId = null;
+        currentImg._loaded = false;
+        currentImg._failed = true;
+        currentImg.src = '/assets/apple-icon-180.png';
+        return;
+    }
+
+    currentIndex = (currentIndex + 1) % totalPhotos;
+    showSkippedPhoto();
+}
+
+function showSkippedPhoto() {
+    var targetId = photos[currentIndex].id;
+    if (nextImg._assetId !== targetId || nextImg._failed) {
+        loadImage(nextImg, targetId);
+    }
+    currentImg.className = '';
+    nextImg.className = 'active';
+    showPhotoInfo(targetId);
+
+    var temp = currentImg;
+    currentImg = nextImg;
+    nextImg = temp;
+    if (currentImg._loaded) {
+        imageFailureCount = 0;
+    }
+    nextImg._assetId = null;
+    nextImg._loaded = false;
+    nextImg._failed = false;
+    nextImg.removeAttribute('src');
+
+    isTransitioning = true;
+    transitionTimeoutId = setTimeout(function () {
+        transitionTimeoutId = null;
+        var nextIndex = (currentIndex + 1) % totalPhotos;
+        loadImage(nextImg, photos[nextIndex].id);
+        loadPhotoInfo(photos[nextIndex].id);
+        isTransitioning = false;
+        scheduleNextTransition();
+    }, transitionMs);
 }
 
 /**
@@ -100,24 +197,17 @@ function buildProxyUrl(assetId) {
  * Loads the next image in the slideshow
  */
 function previousImage() {
-    if (sleeping) return;
+    if (stopped || sleeping) return;
     if (totalPhotos === 0 || isTransitioning) return;
-    if (typeof timeoutId !== 'undefined') clearTimeout(timeoutId);
-    
+    clearScheduledTimers();
+
     isTransitioning = true;
-    
+
     // Adding totalPhotos ensures the result is always positive
     currentIndex = (currentIndex - 1 + totalPhotos) % totalPhotos;
 
-    // If you want it to reload when hitting the "beginning"
-    if (currentIndex === totalPhotos - 1) { 
-        // This triggers if they press 'Back' at the very first photo
-        // window.location.reload(); 
-        // return;
-    }
-
     // Unlike nextImage, we need the "new" (previous) image ready NOW
-    nextImg.src = buildProxyUrl(photos[currentIndex].id);
+    loadImage(nextImg, photos[currentIndex].id);
 
     currentImg.className = '';
     nextImg.className = 'active';
@@ -126,13 +216,17 @@ function previousImage() {
     var temp = currentImg;
     currentImg = nextImg;
     nextImg = temp;
+    if (currentImg._loaded) {
+        imageFailureCount = 0;
+    }
 
-    setTimeout(function () {
+    transitionTimeoutId = setTimeout(function () {
+        transitionTimeoutId = null;
         var nextIndex = (currentIndex + 1) % totalPhotos;
-        nextImg.src = buildProxyUrl(photos[nextIndex].id);
+        loadImage(nextImg, photos[nextIndex].id);
         loadPhotoInfo(photos[nextIndex].id);
         isTransitioning = false;
-        
+
         // Resume the timer so it doesn't get stuck forever
         scheduleNextTransition();
     }, transitionMs);
@@ -142,20 +236,30 @@ function previousImage() {
  * Loads the next image in the slideshow
  */
 function nextImage() {
-    if (sleeping) return;
-    if (totalPhotos === 0 || isTransitioning ) return;
-    
-    if (typeof timeoutId !== 'undefined') clearTimeout(timeoutId);
+    if (stopped || sleeping) return;
+    if (totalPhotos === 0 || isTransitioning) return;
 
+    clearScheduledTimers();
     isTransitioning = true;
-    
+
     // Move to next index
     currentIndex = (currentIndex + 1) % totalPhotos;
+
+    if (nextImg._failed) {
+        // The preloaded photo failed before reaching the screen; skip it too.
+        skipFailedPhoto();
+        return;
+    }
 
     // Reload page if we've shown all photos
     if (currentIndex === 0) {
         window.location.reload();
         return;
+    }
+
+    // Defensive: make sure the preloaded element holds the expected photo
+    if (nextImg._assetId !== photos[currentIndex].id) {
+        loadImage(nextImg, photos[currentIndex].id);
     }
 
     // Swap images
@@ -167,15 +271,19 @@ function nextImage() {
     var temp = currentImg;
     currentImg = nextImg;
     nextImg = temp;
+    if (currentImg._loaded) {
+        imageFailureCount = 0;
+    }
 
     // Preload next image after transition
-    setTimeout(function () {
+    transitionTimeoutId = setTimeout(function () {
+        transitionTimeoutId = null;
         var nextIndex = (currentIndex + 1) % totalPhotos;
-        nextImg.src = buildProxyUrl(photos[nextIndex].id);
+        loadImage(nextImg, photos[nextIndex].id);
         loadPhotoInfo(photos[nextIndex].id);
         isTransitioning = false;
     }, transitionMs);
-    
+
     // Schedule next transition
     scheduleNextTransition();
 }
@@ -254,11 +362,21 @@ function checkSchedule() {
 
 function goToSleep() {
     sleeping = true;
-    if (typeof timeoutId !== 'undefined') clearTimeout(timeoutId);
+    clearScheduledTimers();
     document.getElementById('sleep-screen').className = 'sleep-screen visible';
     // Stop showing (and fetching) photos while asleep
-    if (currentImg) currentImg.removeAttribute('src');
-    if (nextImg) nextImg.removeAttribute('src');
+    if (currentImg) {
+        currentImg.removeAttribute('src');
+        currentImg._assetId = null;
+        currentImg._loaded = false;
+        currentImg._failed = false;
+    }
+    if (nextImg) {
+        nextImg.removeAttribute('src');
+        nextImg._assetId = null;
+        nextImg._loaded = false;
+        nextImg._failed = false;
+    }
     var info = document.getElementById('photo-info');
     if (info) info.className = 'photo-info';
 }
@@ -267,7 +385,7 @@ function goToSleep() {
  * Schedules the next transition
  */
 function scheduleNextTransition() {
-    if (!isPaused && !sleeping) {
+    if (!isPaused && !sleeping && !stopped) {
         timeoutId = setTimeout(nextImage, duration);
     }
 }

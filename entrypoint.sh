@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -u
 
+if [ -z "${MANAGEMENT_USER:-}" ] && [ -z "${MANAGEMENT_PASSWORD:-}" ]; then
+    echo "WARNING: Management authentication is disabled: MANAGEMENT_USER and MANAGEMENT_PASSWORD are not set." >&2
+elif [ -z "${MANAGEMENT_USER:-}" ] || [ -z "${MANAGEMENT_PASSWORD:-}" ]; then
+    echo "WARNING: Management authentication is misconfigured: set both MANAGEMENT_USER and MANAGEMENT_PASSWORD." >&2
+fi
+
 nginx -g 'daemon off;' &
 nginx_pid=$!
 

@@ -24,4 +24,14 @@ final class DeploymentConfigTest extends TestCase {
         $this->assertStringContainsString('trap ', $entrypoint);
         $this->assertStringContainsString('kill -TERM', $entrypoint);
     }
+
+    public function testEntrypointWarnsWhenManagementAuthIsMissing(): void {
+        $entrypoint = (string)file_get_contents(dirname(__DIR__, 2) . '/entrypoint.sh');
+
+        $this->assertStringContainsString('MANAGEMENT_USER:-', $entrypoint);
+        $this->assertStringContainsString('MANAGEMENT_PASSWORD:-', $entrypoint);
+        $this->assertStringContainsString('WARNING: Management authentication is disabled', $entrypoint);
+        $this->assertStringContainsString('WARNING: Management authentication is misconfigured', $entrypoint);
+        $this->assertStringContainsString('>&2', $entrypoint);
+    }
 }

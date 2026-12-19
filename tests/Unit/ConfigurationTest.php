@@ -146,6 +146,28 @@ final class ConfigurationTest extends TestCase {
         Configuration::save([Configuration::ALBUM_ID => 'album-1'], $file);
     }
 
+    public function testDeleteRemovesConfigFileAndIsIdempotent(): void {
+        file_put_contents($this->configFile, '{}');
+
+        Configuration::delete($this->configFile);
+        $this->assertFileDoesNotExist($this->configFile);
+
+        Configuration::delete($this->configFile);
+        $this->assertFileDoesNotExist($this->configFile);
+    }
+
+    public function testDeleteFailsForADirectory(): void {
+        mkdir($this->configFile);
+
+        try {
+            $this->expectException(\Exception::class);
+            $this->expectExceptionMessage('Unable to remove configuration file');
+            Configuration::delete($this->configFile);
+        } finally {
+            rmdir($this->configFile);
+        }
+    }
+
     public function testEnvironmentProviderCanBeInjected(): void {
         $env = [
             Configuration::IMMICH_URL => 'http://injected',

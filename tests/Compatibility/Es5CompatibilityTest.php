@@ -116,6 +116,15 @@ final class Es5CompatibilityTest extends TestCase {
         }
     }
 
+    public function testMainJsHandlesFailedImagesInsteadOfShowingPlaceholder(): void {
+        $source = (string)file_get_contents(dirname(__DIR__, 2) . '/public/assets/main.js');
+
+        $this->assertStringContainsString('handleImageError', $source);
+        $this->assertStringContainsString('skipFailedPhoto', $source);
+        $this->assertStringContainsString("addEventListener('error', handleImageError)", $source);
+        $this->assertStringNotContainsString("this.src = '/assets/apple-icon-180.png'", $source);
+    }
+
     private function renderSlideshow(): string {
         $options = new SlideshowOptions(
             'album-1',

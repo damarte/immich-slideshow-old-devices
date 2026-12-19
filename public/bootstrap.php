@@ -29,4 +29,6 @@ require_once __DIR__ . '/SlideshowView.php';
 require_once __DIR__ . '/SlideshowController.php';
 require_once __DIR__ . '/ManagementSettings.php';
 require_once __DIR__ . '/ManagementAuth.php';
+require_once __DIR__ . '/ManagementFlash.php';
+require_once __DIR__ . '/ImmichDiagnostics.php';
 require_once __DIR__ . '/Response.php';

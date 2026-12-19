@@ -137,4 +137,14 @@ class Configuration {
             throw new Exception("Unable to write configuration file $file");
         }
     }
+
+    /**
+     * Removes config.json so environment variables apply again.
+     */
+    public static function delete(?string $configFile = null): void {
+        $file = self::resolvePath($configFile);
+        if (file_exists($file) && !@unlink($file)) {
+            throw new Exception("Unable to remove configuration file $file");
+        }
+    }
 }
