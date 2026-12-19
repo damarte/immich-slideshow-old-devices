@@ -1,5 +1,9 @@
 .env
 public/config.json
+vendor/
+.test-image.stamp
+.phpunit.cache/
+.phpunit.result.cache
 
 .vscode/*
 !.vscode/settings.json

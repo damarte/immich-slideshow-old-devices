@@ -3,59 +3,57 @@
 /**
  * Immich API Client
  */
-class ImmichApi {
+class ImmichApi implements ImmichGateway {
     private string $immich_url;
     private string $api_key;
+    private HttpClient $http;
+    private ImageConverter $converter;
+    /** @var callable(string): void */
+    private $logger;
 
     /**
      * @param string $immich_url Base URL for Immich API
      * @param string $api_key API key for authentication
      */
-    public function __construct(string $immich_url, string $api_key) {
+    public function __construct(
+        string $immich_url,
+        string $api_key,
+        ?HttpClient $http = null,
+        ?ImageConverter $converter = null,
+        ?callable $logger = null
+    ) {
         if (empty($immich_url) || empty($api_key)) {
             throw new InvalidArgumentException('Immich URL and API key are required');
         }
         $this->immich_url = rtrim($immich_url, '/');
         $this->api_key = $api_key;
+        $this->http = $http ?? new CurlHttpClient();
+        $this->converter = $converter ?? new GdImageConverter();
+        $this->logger = $logger ?? static function (string $message): void {
+            error_log($message);
+        };
     }
 
     /**
      * Get albums
-     * 
+     *
      * @return array List of albums
-     * @throws Exception If there's an error in the request
+     * @throws ImmichException If there's an error in the request
      */
     public function getAlbums(): array {
-        $url = "{$this->immich_url}/api/albums";
-        $ch = curl_init($url);
-        
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            "x-api-key: {$this->api_key}",
-            "Accept: application/json"
-        ]);
+        $response = $this->send('GET', "{$this->immich_url}/api/albums", $this->jsonHeaders());
 
-        $response = curl_exec($ch);
-        if ($response === false) {
-            $error = "Error: " . curl_error($ch);
-            error_log($error);
-            throw new Exception($error);
+        if ($response->status !== 200) {
+            $error = "HTTP error {$response->status} when connecting to Immich {$response->body}";
+            $this->log($error);
+            throw new ImmichHttpException($error, $response->status);
         }
 
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-
-        if ($http_code !== 200 || $response === false) {
-            $error = "HTTP error $http_code when connecting to Immich $response";
-            error_log($error);
-            throw new Exception($error);
-        }
-
-        $data = json_decode($response, true);
-        
+        $data = json_decode($response->body, true);
         if (!is_array($data)) {
-            $error = "Invalid response from Immich: $response";
-            error_log($error);
-            throw new Exception($error);
+            $error = "Invalid response from Immich: {$response->body}";
+            $this->log($error);
+            throw new ImmichResponseException($error);
         }
 
         return $data;
@@ -66,7 +64,7 @@ class ImmichApi {
      *
      * @param string $album_id Album ID
      * @return array List of album assets
-     * @throws Exception If there's an error in the request
+     * @throws ImmichException If there's an error in the request
      */
     public function getAlbumAssets(string $album_id): array {
         if (empty($album_id)) {
@@ -80,7 +78,7 @@ class ImmichApi {
      * Get favorite assets
      *
      * @return array List of favorite assets
-     * @throws Exception If there's an error in the request
+     * @throws ImmichException If there's an error in the request
      */
     public function getFavoriteAssets(): array {
         return $this->searchAssets(['isFavorite' => true]);
@@ -92,7 +90,7 @@ class ImmichApi {
      * @param string|null $after  Start date, YYYY-MM-DD (inclusive)
      * @param string|null $before End date, YYYY-MM-DD (inclusive)
      * @return array List of assets
-     * @throws Exception If there's an error in the request
+     * @throws ImmichException If there's an error in the request
      */
     public function getAssetsByDate(?string $after, ?string $before): array {
         // visibility=timeline leaves out archived, hidden and locked assets
@@ -111,7 +109,7 @@ class ImmichApi {
      *
      * @param string $tag Tag name, full path (Parent/Child) or tag ID
      * @return array List of assets
-     * @throws Exception If the tag does not exist or the request fails
+     * @throws ImmichException If the tag does not exist or the request fails
      */
     public function getAssetsByTag(string $tag): array {
         return $this->searchAssets([
@@ -130,39 +128,32 @@ class ImmichApi {
             return $tag;
         }
 
-        $ch = curl_init("{$this->immich_url}/api/tags");
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            "x-api-key: {$this->api_key}",
-            "Accept: application/json"
-        ]);
-        $response = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if ($response === false || $http_code !== 200) {
-            $error = "HTTP error $http_code when listing Immich tags (the API key needs tag.read)";
-            error_log($error);
-            throw new Exception($error);
+        $response = $this->send('GET', "{$this->immich_url}/api/tags", $this->jsonHeaders());
+        if ($response->status !== 200) {
+            $error = "HTTP error {$response->status} when listing Immich tags (the API key needs tag.read)";
+            $this->log($error);
+            throw new ImmichHttpException($error, $response->status);
         }
 
         // mbstring is not always installed; fall back to strtolower
         $lower = function_exists('mb_strtolower') ? 'mb_strtolower' : 'strtolower';
         $wanted = $lower($tag);
-        foreach (json_decode($response, true) ?: [] as $t) {
+        foreach (json_decode($response->body, true) ?: [] as $t) {
             if ($lower($t['value'] ?? '') === $wanted || $lower($t['name'] ?? '') === $wanted) {
                 return $t['id'];
             }
         }
 
         $error = "Tag not found in Immich: $tag";
-        error_log($error);
-        throw new Exception($error);
+        $this->log($error);
+        throw new TagNotFoundException($error);
     }
 
     /**
      * Get the ID of one favorite asset, for use as a thumbnail
      *
      * @return string|null Asset ID, or null if there are no favorites
-     * @throws Exception If there's an error in the request
+     * @throws ImmichException If there's an error in the request
      */
     public function getFirstFavoriteAssetId(): ?string {
         $photos = $this->searchAssets(['isFavorite' => true], 1, false);
@@ -179,7 +170,7 @@ class ImmichApi {
      * @param int $size Page size
      * @param bool $paginate Whether to fetch all pages or just the first one
      * @return array List of assets
-     * @throws Exception If there's an error in the request
+     * @throws ImmichException If there's an error in the request
      */
     private function searchAssets(array $filters, int $size = 1000, bool $paginate = true): array {
         $photos = [];
@@ -192,41 +183,29 @@ class ImmichApi {
                 'page' => $page,
             ]);
 
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                "x-api-key: {$this->api_key}",
-                "Accept: application/json",
-                "Content-Type: application/json"
-            ]);
+            $response = $this->send(
+                'POST',
+                $url,
+                $this->jsonHeaders(['Content-Type' => 'application/json']),
+                (string)$body
+            );
 
-            $response = curl_exec($ch);
-            if ($response === false) {
-                $error = "Error: " . curl_error($ch);
-                error_log($error);
-                throw new Exception($error);
+            if ($response->status !== 200) {
+                $error = "HTTP error {$response->status} when connecting to Immich {$response->body}";
+                $this->log($error);
+                throw new ImmichHttpException($error, $response->status);
             }
 
-            $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-
-            if ($http_code !== 200) {
-                $error = "HTTP error $http_code when connecting to Immich $response";
-                error_log($error);
-                throw new Exception($error);
-            }
-
-            $data = json_decode($response, true);
+            $data = json_decode($response->body, true);
 
             if (!is_array($data) || !isset($data['assets']['items'])) {
-                $error = "Invalid response from Immich: $response";
-                error_log($error);
-                throw new Exception($error);
+                $error = "Invalid response from Immich: {$response->body}";
+                $this->log($error);
+                throw new ImmichResponseException($error);
             }
 
             foreach ($data['assets']['items'] as $asset) {
-                if (!isset($asset['id']) || $asset['isArchived'] || $asset['isTrashed']) {
+                if (!isset($asset['id']) || !empty($asset['isArchived']) || !empty($asset['isTrashed'])) {
                     continue;
                 }
 
@@ -253,77 +232,47 @@ class ImmichApi {
 
     /**
      * Get a specific asset
-     * 
+     *
      * @param string $asset_id Asset ID
      * @param string $size Thumbnail size
      * @return array [string $content_type, string $image_data]
-     * @throws Exception If there's an error in the request or conversion
+     * @throws ImmichException If there's an error in the request or conversion
      */
     public function getAsset(string $asset_id, string $size): array {
         if (empty($asset_id) || empty($size)) {
             throw new InvalidArgumentException('Asset ID and size are required');
         }
+        if (!AssetId::isValid($asset_id)) {
+            throw new InvalidArgumentException('Invalid asset ID');
+        }
 
         $sizes = ['thumbnail', 'preview', 'fullsize'];
 
-        if (!in_array($size, $sizes)) {
+        if (!in_array($size, $sizes, true)) {
             throw new InvalidArgumentException('Size must be one of: ' . implode(', ', $sizes));
         }
 
-        $url = "{$this->immich_url}/api/assets/{$asset_id}/thumbnail?size={$size}";
+        $url = "{$this->immich_url}/api/assets/" . AssetId::encode($asset_id)
+            . '/thumbnail?size=' . rawurlencode($size);
+        $response = $this->send(
+            'GET',
+            $url,
+            ['x-api-key' => $this->api_key, 'Accept' => 'application/octet-stream'],
+            null,
+            true
+        );
 
-        $ch = curl_init($url);
-        if ($ch === false) {
-            throw new Exception('Could not initialize cURL');
+        if ($response->status !== 200) {
+            throw new ImmichHttpException("Error HTTP {$response->status} when connecting to Immich", $response->status);
         }
 
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTPHEADER => [
-                "x-api-key: {$this->api_key}",
-                "Accept: application/octet-stream"
-            ]
-        ]);
-
-        $image_data = curl_exec($ch);
-        if ($image_data === false) {
-            $error = curl_error($ch);
-            throw new Exception("Error cURL: {$error}");
-        }
-
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $content_type = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-
-        if ($http_code !== 200) {
-            throw new Exception("Error HTTP {$http_code} when connecting to Immich");
-        }
+        $image_data = $response->body;
+        $content_type = ImageProcessor::normalizeContentType((string)$response->header('content-type'));
 
         if ($content_type === 'image/webp') {
             // If content is webp, convert to jpg for compatibility
-            $temp = tmpfile();
-            if ($temp === false) {
-                throw new Exception('Could not create temporary file');
-            }
-
-            try {
-                fwrite($temp, $image_data);
-                $image_data = '';
-                $meta = stream_get_meta_data($temp);
-                $image = @imagecreatefromwebp($meta['uri']);
-
-                if ($image === false) {
-                    throw new Exception('Error converting WebP image');
-                }
-
-                ob_start();
-                imagejpeg($image, null, 85); // Add compression quality
-                $image_data = ob_get_clean();
-                unset($image);
-                $content_type = 'image/jpeg';
-            } finally {
-                fclose($temp);
-            }
+            $image_data = $this->converter->webpToJpeg($image_data, 85);
+            $content_type = 'image/jpeg';
         }
 
         return [$content_type, $image_data];
@@ -334,10 +283,14 @@ class ImmichApi {
      *
      * @param string $asset_id Asset ID
      * @return array ['date' => string|null, 'albums' => string[]]
-     * @throws Exception If there's an error in the request
+     * @throws ImmichException If there's an error in the request
      */
     public function getAssetInfo(string $asset_id): array {
-        $asset = $this->getJson("/api/assets/" . rawurlencode($asset_id));
+        if (!AssetId::isValid($asset_id)) {
+            throw new InvalidArgumentException('Invalid asset ID');
+        }
+        $encoded_id = AssetId::encode($asset_id);
+        $asset = $this->getJson("/api/assets/" . $encoded_id);
         $albums = $this->getJson("/api/albums?assetId=" . rawurlencode($asset_id));
 
         $names = [];
@@ -358,21 +311,46 @@ class ImmichApi {
      * GET a JSON endpoint of the Immich API
      */
     private function getJson(string $path): array {
-        $ch = curl_init($this->immich_url . $path);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            "x-api-key: {$this->api_key}",
-            "Accept: application/json"
-        ]);
-        $response = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if ($response === false || $http_code !== 200) {
-            $error = "HTTP error $http_code on GET $path";
-            error_log($error);
-            throw new Exception($error);
+        $response = $this->send('GET', $this->immich_url . $path, $this->jsonHeaders(), null, false, 15);
+        if ($response->status !== 200) {
+            $error = "HTTP error {$response->status} on GET $path";
+            $this->log($error);
+            throw new ImmichHttpException($error, $response->status);
         }
-        $data = json_decode($response, true);
+        $data = json_decode($response->body, true);
         return is_array($data) ? $data : [];
+    }
+
+    /**
+     * @param array<string, string> $extra
+     * @return array<string, string>
+     */
+    private function jsonHeaders(array $extra = []): array {
+        return ['x-api-key' => $this->api_key, 'Accept' => 'application/json'] + $extra;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @throws ImmichHttpException On transport errors
+     */
+    private function send(
+        string $method,
+        string $url,
+        array $headers,
+        ?string $body = null,
+        bool $followRedirects = false,
+        int $timeout = 0
+    ): HttpResponse {
+        try {
+            return $this->http->request($method, $url, $headers, $body, $followRedirects, $timeout);
+        } catch (HttpTransportException $e) {
+            $error = "Error: " . $e->getMessage();
+            $this->log($error);
+            throw new ImmichHttpException($error, 0, $e);
+        }
+    }
+
+    private function log(string $message): void {
+        ($this->logger)($message);
     }
 }

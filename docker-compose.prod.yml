@@ -18,3 +18,5 @@ services:
       - TRANSITION_SECONDS=${TRANSITION_SECONDS:-1}
       - SHOW_INFO=${SHOW_INFO:-false}
       - ACTIVE_HOURS=${ACTIVE_HOURS:-} # e.g. 07:00-23:00, empty = always on
+      - MANAGEMENT_USER=${MANAGEMENT_USER:-} # optional Basic auth for /management.php
+      - MANAGEMENT_PASSWORD=${MANAGEMENT_PASSWORD:-} # optional; plain value or password_hash() output

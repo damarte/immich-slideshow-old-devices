@@ -1,88 +1,82 @@
 <?php
 
-require_once './ImmichApi.php';
-require_once './Configuration.php';
+require_once __DIR__ . '/bootstrap.php';
 
-$message = "";
+header('Cache-Control: no-store');
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['action']) && $_POST['action'] === 'update') {
-        
-        $selected_albums = $_POST['album_ids'] ?? [];
+$configuration = new Configuration();
+$auth = new ManagementAuth(
+    $configuration->getString(Configuration::MANAGEMENT_USER),
+    $configuration->getString(Configuration::MANAGEMENT_PASSWORD)
+);
 
-        // Date/tag sources typed by hand, kept next to the selected albums
-        $extra_sources = [];
-        $invalid_sources = [];
-        foreach (explode(',', $_POST['extra_sources'] ?? '') as $source) {
-            $source = trim($source);
-            if ($source === '') continue;
-            if (isExtraSource($source)) {
-                $extra_sources[] = $source;
-            } else {
-                $invalid_sources[] = $source;
-            }
-        }
+if ($auth->isMisconfigured()) {
+    error_log('Management auth misconfigured: MANAGEMENT_USER and MANAGEMENT_PASSWORD must be set together');
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Error: Management UI authentication is misconfigured.';
+    exit;
+}
 
-        // Active hours: empty means always on
-        $active_hours = '';
-        if (($_POST['schedule'] ?? 'off') === 'on') {
-            $from = $_POST['active_from'] ?? '';
-            $to = $_POST['active_to'] ?? '';
-            if (preg_match('/^\d{2}:\d{2}$/', $from) && preg_match('/^\d{2}:\d{2}$/', $to) && $from !== $to) {
-                $active_hours = "$from-$to";
-            } else {
-                $invalid_sources[] = "active hours $from-$to";
-            }
-        }
-
-        $transition = (float)str_replace(',', '.', $_POST['transition'] ?? '1');
-        if ($transition < 0.2 || $transition > 10) {
-            $transition = 1;
-        }
-
-        if (!empty($invalid_sources)) {
-            $message = "Error: Invalid value: " . htmlspecialchars(implode(', ', $invalid_sources))
-                . ". Expected since:YYYY-MM-DD, range:YYYY-MM-DD..YYYY-MM-DD or tag:Name.";
-        } elseif (empty($selected_albums) && empty($extra_sources)) {
-            $message = "Error: You must select at least one album or add a source.";
-        } else {
-            try {
-                $new_configuration = [
-                    Configuration::ALBUM_ID   => implode(',', array_merge($selected_albums, $extra_sources)),
-                    Configuration::CAROUSEL_DURATION    => (int)$_POST['duration'],
-                    Configuration::RANDOM_ORDER      => $_POST['random'],
-                    Configuration::CROP        => $_POST['crop'],
-                    Configuration::ORIENTATION => $_POST['orientation'],
-                    Configuration::BACKGROUND_COLOR => $_POST['background_color'],
-                    Configuration::STATUS_BAR_STYLE => $_POST['status_bar_style'],
-                    Configuration::TRANSITION_SECONDS => (string)$transition,
-                    Configuration::SHOW_INFO => ($_POST['show_info'] ?? 'false') === 'true' ? 'true' : 'false',
-                    Configuration::ACTIVE_HOURS => $active_hours,
-                ];
-
-                Configuration::save($new_configuration);
-
-                $message = "Settings saved";
-            } catch (Exception $e) {
-                $message = "Error: Unable to save configuration - " . $e->getMessage();
-            }
-        }
+if ($auth->isEnabled()) {
+    [$auth_user, $auth_password] = ManagementAuth::credentialsFromServer($_SERVER);
+    if (!$auth->verify($auth_user, $auth_password)) {
+        http_response_code(401);
+        header('WWW-Authenticate: Basic realm="Immich Slideshow Management", charset="UTF-8"');
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Error: Authentication required.';
+        exit;
     }
 }
 
-/**
- * since:YYYY-MM-DD, range:YYYY-MM-DD..YYYY-MM-DD or tag:Name.
- * Dates must be real calendar dates, not just the right shape.
- */
-function isExtraSource(string $source): bool {
-    if (preg_match('/^since:(\d{4})-(\d{2})-(\d{2})$/', $source, $m)) {
-        return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    ini_set('session.use_strict_mode', '1');
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+    session_name('immich_slideshow_management');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure' => $https,
+    ]);
+    if (!session_start()) {
+        error_log('Unable to start management session');
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Error: Unable to start management session.';
+        exit;
     }
-    if (preg_match('/^range:(\d{4})-(\d{2})-(\d{2})\.\.(\d{4})-(\d{2})-(\d{2})$/', $source, $m)) {
-        return checkdate((int)$m[2], (int)$m[3], (int)$m[1])
-            && checkdate((int)$m[5], (int)$m[6], (int)$m[4]);
+}
+
+$csrf_token = $_SESSION['csrf_token'] ?? null;
+if (!is_string($csrf_token) || $csrf_token === '') {
+    $csrf_token = ManagementAuth::generateCsrfToken();
+    $_SESSION['csrf_token'] = $csrf_token;
+}
+
+$message = "";
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'update') {
+    if (!ManagementAuth::verifyCsrfToken($csrf_token, $_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        $message = "Error: Invalid or missing CSRF token. Reload the page and try again.";
+    } else {
+        $settings = ManagementSettings::fromPost($_POST);
+
+        if (!$settings->isValid()) {
+            $message = $settings->error;
+        } else {
+            try {
+                Configuration::save($settings->toConfiguration());
+                $message = "Settings saved";
+            } catch (Throwable $e) {
+                error_log('Unable to save configuration: ' . $e->getMessage());
+                $message = "Error: Unable to save configuration";
+            }
+        }
     }
-    return (bool)preg_match('/^tag:.+$/', $source);
 }
 
 $configuration = new Configuration();
@@ -105,29 +99,32 @@ try {
         // The favorites card is still shown with a placeholder thumbnail
         error_log("Warning: Unable to fetch favorites thumbnail - " . $e->getMessage());
     }
-} catch (Exception $e) {
-    $message = "Error: Unable to fetch albums - " . $e->getMessage();
+} catch (Throwable $e) {
+    error_log('Unable to fetch albums: ' . $e->getMessage());
+    $message = "Error: Unable to fetch albums";
 }
 
-// Get configuration
+// Get configuration using the shared defaults
 $album_ids = empty($configuration->get(Configuration::ALBUM_ID)) ? [] : explode(',', $configuration->get(Configuration::ALBUM_ID));
-$duration = $configuration->get(Configuration::CAROUSEL_DURATION) ?? 10;
-$random = $configuration->get(Configuration::RANDOM_ORDER) ?? 'true';
-$crop = $configuration->get(Configuration::CROP) ?? 'true';
-$orientation = $configuration->get(Configuration::ORIENTATION) ?? 'all';
-$background_color = $configuration->get(Configuration::BACKGROUND_COLOR) ?? 'black';
-$status_bar_style = $configuration->get(Configuration::STATUS_BAR_STYLE) ?? 'black-translucent';
-$extra_sources = implode(', ', array_filter(array_map('trim', $album_ids), 'isExtraSource'));
-$transition = $configuration->get(Configuration::TRANSITION_SECONDS) ?? '1';
-$show_info = filter_var($configuration->get(Configuration::SHOW_INFO) ?? 'false', FILTER_VALIDATE_BOOLEAN);
-$active_from = '07:00';
-$active_to = '23:00';
-$schedule_on = false;
-if (preg_match('/^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$/', $configuration->get(Configuration::ACTIVE_HOURS) ?? '', $m)) {
-    $schedule_on = true;
-    $active_from = sprintf('%02d:%s', $m[1], $m[2]);
-    $active_to = sprintf('%02d:%s', $m[3], $m[4]);
-}
+$duration = SettingsSchema::duration($configuration->get(Configuration::CAROUSEL_DURATION));
+$random = SettingsSchema::booleanString(
+    $configuration->get(Configuration::RANDOM_ORDER),
+    SettingsSchema::DEFAULT_RANDOM_ORDER
+);
+$crop = SettingsSchema::booleanString($configuration->get(Configuration::CROP), SettingsSchema::DEFAULT_CROP);
+$orientation = SettingsSchema::orientation($configuration->get(Configuration::ORIENTATION));
+$background_color = SettingsSchema::background($configuration->get(Configuration::BACKGROUND_COLOR));
+$status_bar_style = SettingsSchema::statusBar($configuration->get(Configuration::STATUS_BAR_STYLE));
+$extra_sources = implode(', ', array_filter(array_map('trim', $album_ids), [SourceParser::class, 'isExtraSource']));
+$transition = (string)SettingsSchema::transition($configuration->get(Configuration::TRANSITION_SECONDS));
+$show_info = SettingsSchema::boolean(
+    $configuration->get(Configuration::SHOW_INFO),
+    SettingsSchema::DEFAULT_SHOW_INFO
+);
+$active_hours = SettingsSchema::parseActiveHours($configuration->get(Configuration::ACTIVE_HOURS));
+$schedule_on = $active_hours !== null;
+$active_from = $active_hours['from'] ?? SettingsSchema::DEFAULT_ACTIVE_FROM;
+$active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
 ?>
 
 <!DOCTYPE html>
@@ -152,6 +149,7 @@ if (preg_match('/^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$/', $configura
 
     <h1>Select albums</h1>
     <form method="POST">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
         <div class="album-grid">
             <?php
                 $favorites_id = Configuration::FAVORITES_ID;

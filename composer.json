@@ -1,0 +1,23 @@
+{
+    "name": "damarte/immich-slideshow-old-devices",
+    "description": "PHP-based slideshow application for Immich albums, designed to work on older devices and browsers",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5 || ^12.0"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

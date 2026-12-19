@@ -1,47 +1,51 @@
 <?php
-require_once './ImmichApi.php';
+require_once __DIR__ . '/bootstrap.php';
+
+$configuration = new Configuration();
 
 // Get configuration from environment variables
-$immich_url = getenv('IMMICH_URL');
-$immich_api_key = getenv('IMMICH_API_KEY');
+$immich_url = $configuration->getString(Configuration::IMMICH_URL);
+$immich_api_key = $configuration->getString(Configuration::IMMICH_API_KEY);
 
 // Get and validate request parameters
-$asset_id = isset($_GET['asset']) ? trim($_GET['asset']) : null;
+$asset_id = isset($_GET['asset']) && is_string($_GET['asset']) ? trim($_GET['asset']) : '';
 
 // Validate asset_id parameter
-if (!$asset_id) {
+if ($asset_id === '') {
     http_response_code(400);
+    header('Cache-Control: no-store');
+    header('Content-Type: text/plain; charset=utf-8');
     echo "Error: Missing required 'asset' parameter";
+    exit;
+}
+if (!AssetId::isValid($asset_id)) {
+    http_response_code(400);
+    header('Cache-Control: no-store');
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "Error: Invalid 'asset' parameter";
     exit;
 }
 
 try {
     // Get asset thumbnail from Immich API
     $api = new ImmichApi($immich_url, $immich_api_key);
-    $data = $api->getAsset($asset_id, 'thumbnail');
+    [$content_type, $image_data] = $api->getAsset($asset_id, 'thumbnail');
 
-    // Create image from binary data
-    $image = imagecreatefromstring($data[1]);
-    if ($image === false) {
-        throw new Exception("Failed to create image from source");
-    }
+    $processor = new ImageProcessor();
+    [$content_type, $body] = $processor->thumbnail($image_data, (string)$content_type, 85);
 
     // Send headers. Cache headers only now, once the image is ready: errors
     // must never be cacheable.
     header('Cache-Control: public, max-age=3600');
     header('Expires: ' . gmdate('D, d M Y H:i:s', time() + 3600) . ' GMT');
-    header("Content-Type: {$data[0]}");
-
-    // Output image based on type
-    if ($data[0] === 'image/jpeg') {
-        imagejpeg($image, null, 85);
-    } elseif ($data[0] === 'image/png') {
-        imagepng($image);
-    }
+    header("Content-Type: {$content_type}");
+    echo $body;
 } catch (\Throwable $e) {
+    error_log('Unable to process image in thumbnail.php: ' . $e->getMessage());
     if (!headers_sent()) {
         header('Cache-Control: no-store');
+        header('Content-Type: text/plain; charset=utf-8');
         http_response_code(500);
     }
-    echo "Error: Unable to process image. " . $e->getMessage();
+    echo 'Error: Unable to process image.';
 }

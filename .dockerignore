@@ -4,3 +4,6 @@
 Dockerfile
 docker-compose.yml
 README.md
+vendor
+.test-image.stamp
+.phpunit.cache

@@ -42,5 +42,9 @@ EXPOSE 80
 COPY entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
+# Liveness probe through Nginx + PHP-FPM (never depends on Immich).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD php -r '$c=curl_init("http://127.0.0.1/healthz.php"); if ($c === false) { exit(1); } curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 3]); $body = curl_exec($c); exit($body === "ok" ? 0 : 1);'
+
 # Use the script as entry point
 ENTRYPOINT ["entrypoint.sh"]
