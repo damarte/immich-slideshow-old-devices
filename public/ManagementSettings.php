@@ -126,6 +126,10 @@ final class ManagementSettings {
                 $this->post['show_info'] ?? null,
                 SettingsSchema::DEFAULT_SHOW_INFO
             ),
+            Configuration::SHOW_CLOCK => SettingsSchema::booleanString(
+                $this->post['show_clock'] ?? null,
+                SettingsSchema::DEFAULT_SHOW_CLOCK
+            ),
             Configuration::ACTIVE_HOURS => $this->activeHours,
         ];
     }

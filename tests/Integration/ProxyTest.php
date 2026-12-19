@@ -25,6 +25,31 @@ final class ProxyTest extends IntegrationTestCase {
         $this->assertCount(1, $this->mock->requests());
     }
 
+    public function testConditionalRequestReturns304WithEtag(): void {
+        $app = $this->startApp(['IMAGE_QUALITY' => 'preview']);
+        $url = $app->url('/proxy.php?asset=asset-1&width=80&height=60');
+
+        $first = Http::get($url);
+        $first->assertStatus(200);
+        $etag = $first->header('etag');
+        $this->assertNotNull($etag);
+        $this->assertStringStartsWith('"', $etag);
+        $this->assertStringContainsString('public, max-age=3600', (string)$first->header('cache-control'));
+
+        $second = Http::get($url, ['If-None-Match: ' . $etag]);
+        $second->assertStatus(304);
+        $this->assertSame('', $second->body);
+        $this->assertSame($etag, $second->header('etag'));
+        $this->assertStringContainsString('public, max-age=3600', (string)$second->header('cache-control'));
+
+        $invalid = Http::get(
+            $app->url('/proxy.php?asset=../api/tags&width=10&height=10'),
+            ['If-None-Match: ' . $etag]
+        );
+        $invalid->assertStatus(400);
+        $this->assertSame('no-store', $invalid->header('cache-control'));
+    }
+
     public function testPreviewDefaultsToPngAndSetsCacheHeaders(): void {
         $app = $this->startApp(['IMAGE_QUALITY' => 'preview']);
 

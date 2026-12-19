@@ -68,8 +68,14 @@ try {
 
     // Send headers. Cache headers only now, once the image is ready: errors
     // must never be cacheable.
+    $etag = HttpCache::etag($content_type, $body);
     header('Cache-Control: public, max-age=3600');
     header('Expires: ' . gmdate('D, d M Y H:i:s', time() + 3600) . ' GMT');
+    header('ETag: ' . $etag);
+    if (HttpCache::matches(HttpCache::ifNoneMatchFromServer($_SERVER), $etag)) {
+        http_response_code(304);
+        exit;
+    }
     header("Content-Type: {$content_type}");
     echo $body;
 } catch (\Throwable $e) {

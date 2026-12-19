@@ -44,7 +44,7 @@ I searched for projects already created for this purpose and found the great [Im
 
 ## Requirements
 
-- Docker and Docker Compose, or a Linux host/LXC/VM with Nginx and PHP-FPM (see [Running without Docker](#running-without-docker))
+- Docker and Docker Compose, or a Linux host/LXC/VM with Nginx and PHP-FPM 8.4+ (see [Running without Docker](#running-without-docker))
 - Access to an Immich server
 - Immich API key
 - Album ID from your Immich server
@@ -79,6 +79,7 @@ CROP_TO_SCREEN=true
 IMAGE_QUALITY=preview
 TRANSITION_SECONDS=1
 SHOW_INFO=false
+SHOW_CLOCK=false
 MANAGEMENT_USER=
 MANAGEMENT_PASSWORD=
 ```
@@ -225,6 +226,7 @@ To update, `git pull` in `/opt/immich-slideshow` and copy `public/` again, keepi
 | IMAGE_QUALITY        | Image size requested from Immich (preview/fullsize). `preview` is server-side resized and recommended; `fullsize` needs much more memory for large photos | preview           | No       |
 | TRANSITION_SECONDS   | Length of the crossfade between photos, in seconds (0.2 to 10). Keep it shorter than CAROUSEL_DURATION | 1                 | No       |
 | SHOW_INFO            | Show the photo date (dd/mm/yyyy) and the albums it belongs to in the bottom-left corner | false             | No       |
+| SHOW_CLOCK           | Show the time and date (dd/mm/yyyy) on the black sleep screen outside `ACTIVE_HOURS` | false             | No       |
 | ACTIVE_HOURS         | Show photos only between these hours (`HH:MM-HH:MM`, device clock). Outside them the screen stays black and nothing is loaded; the page reloads when the period starts. Ranges past midnight work (`18:00-02:00`). Empty means always on. Note: the backlight stays on, a web page can't turn the screen off | (empty)           | No       |
 | MANAGEMENT_USER      | Optional HTTP Basic auth user for `/management.php`. Set together with `MANAGEMENT_PASSWORD` or leave both empty | (empty)           | No       |
 | MANAGEMENT_PASSWORD  | Optional HTTP Basic auth password for `/management.php`. A `password_hash()` value (for example `$2y$10$...`) or plain text; prefer a hash | (empty)           | No       |
@@ -263,6 +265,7 @@ The management page also includes:
 - **Test Immich connection** to check reachability and the `album.read`, `asset.read` and `tag.read` permissions.
 - **Reset to environment** to remove `config.json` and fall back to the environment/Compose configuration.
 - **Post/Redirect/Get** after saving or resetting, so refreshing the page does not submit the form again.
+- **Clock on sleep screen** setting to show the time and date outside `ACTIVE_HOURS`.
 
 Forms include a CSRF token and the page is sent with `Cache-Control: no-store`.
 
@@ -285,6 +288,7 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 - `proxy.php` accepts `width` and `height` up to `4096` px per side and an 8 megapixel total budget (aspect ratio preserved); `width` and `height` default to `1920x1080`.
 - Immich requests use 5 s connect and 30 s total timeouts by default. Internal error details are logged instead of returned to the browser.
 - `config.json` is written atomically with mode `0600` so concurrent saves cannot corrupt it.
+- `proxy.php`, `thumbnail.php` and `info.php` emit an `ETag` and answer matching `If-None-Match` requests with `304 Not Modified`.
 
 ### Health checks and resilience
 
@@ -293,6 +297,8 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 - The Docker image includes a `HEALTHCHECK` that calls `/healthz.php`, so a temporary Immich outage does not restart the container.
 - If the slideshow cannot fetch photos, it returns `503` with `Retry-After: 15` and a minimal ES5-compatible page that refreshes itself every 15 seconds, keeping the configured background and status bar style.
 - Failed slide images are skipped immediately instead of waiting for the slide duration; if every photo fails, the slideshow stops on a placeholder image rather than entering a reload loop.
+- At the end of a photo cycle the slideshow refreshes its photos through `GET /manifest.php` using ES5 `XMLHttpRequest`, avoiding a full page reload; it falls back to a reload if the manifest request fails.
+- When `SHOW_CLOCK=true`, the black sleep screen shows the local time and date (`dd/mm/yyyy`).
 - The Docker entrypoint supervises Nginx and PHP-FPM: if either process exits, the other is stopped and the container exits with a non-zero status so Docker can restart it.
 
 ## Query Parameters
@@ -307,6 +313,7 @@ You can override the environment variables using query parameters in the URL:
 - `orientation`: Override the IMAGES_ORIENTATION (use 'landscape', 'portrait', or 'all')
 - `transition`: Override the TRANSITION_SECONDS
 - `info`: Override the SHOW_INFO (use 'true' or 'false')
+- `clock`: Override the SHOW_CLOCK (use 'true' or 'false')
 - `hours`: Override the ACTIVE_HOURS (e.g. `07:00-23:00`)
 
 Example:

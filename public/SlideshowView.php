@@ -14,6 +14,7 @@ class SlideshowView {
         $transition = $options->transition;
         $carousel_duration = $options->carouselDuration;
         $show_info = $options->showInfo;
+        $show_clock = $options->showClock;
         $active_start = $options->activeHours->start();
         $active_end = $options->activeHours->end();
 
@@ -66,7 +67,14 @@ class SlideshowView {
         </a>
     </div>
     <img src="assets/pause.png" alt="Pause icon" class="pause-icon" id="pause-icon"/>
-    <div class="sleep-screen" id="sleep-screen"></div>
+    <div class="sleep-screen" id="sleep-screen">
+        <?php if ($show_clock): ?>
+            <div class="sleep-clock" id="sleep-clock">
+                <span id="sleep-time"></span>
+                <span id="sleep-date"></span>
+            </div>
+        <?php endif; ?>
+    </div>
     <div class="photo-info" id="photo-info"><span id="photo-date"></span><span id="photo-albums"></span></div>
     <script>
         initSlideshow({
@@ -74,6 +82,7 @@ class SlideshowView {
             duration: <?php echo $carousel_duration; ?>,
             transition: <?php echo $transition; ?>,
             showInfo: <?php echo $show_info ? 'true' : 'false'; ?>,
+            showClock: <?php echo $show_clock ? 'true' : 'false'; ?>,
             activeStart: <?php echo $active_start === null ? 'null' : $active_start; ?>,
             activeEnd: <?php echo $active_end === null ? 'null' : $active_end; ?>
         });

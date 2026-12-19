@@ -52,6 +52,7 @@ final class SlideshowOptionsTest extends TestCase {
         $this->assertFalse($options->randomOrder);
         $this->assertSame('black-translucent', $options->statusBarStyle);
         $this->assertSame('all', $options->orientation);
+        $this->assertFalse($options->showClock);
     }
 
     public function testQueryOverridesConfiguration(): void {
@@ -61,6 +62,7 @@ final class SlideshowOptionsTest extends TestCase {
             Configuration::BACKGROUND_COLOR => 'navy',
             Configuration::TRANSITION_SECONDS => '2',
             Configuration::SHOW_INFO => 'false',
+            Configuration::SHOW_CLOCK => 'false',
             Configuration::RANDOM_ORDER => 'false',
             Configuration::STATUS_BAR_STYLE => 'default',
             Configuration::ORIENTATION => 'portrait',
@@ -73,6 +75,7 @@ final class SlideshowOptionsTest extends TestCase {
             'background' => '#112233',
             'transition' => '0.5',
             'info' => 'true',
+            'clock' => 'true',
             'random' => 'true',
             'status_bar' => 'black',
             'orientation' => 'landscape',
@@ -84,6 +87,7 @@ final class SlideshowOptionsTest extends TestCase {
         $this->assertSame('#112233', $options->background);
         $this->assertSame(0.5, $options->transition);
         $this->assertTrue($options->showInfo);
+        $this->assertTrue($options->showClock);
         $this->assertTrue($options->randomOrder);
         $this->assertSame('black', $options->statusBarStyle);
         $this->assertSame('landscape', $options->orientation);
@@ -153,6 +157,7 @@ final class SlideshowOptionsTest extends TestCase {
             Configuration::BACKGROUND_COLOR => 'not a color!',
             Configuration::TRANSITION_SECONDS => '99',
             Configuration::SHOW_INFO => 'maybe',
+            Configuration::SHOW_CLOCK => 'maybe',
             Configuration::RANDOM_ORDER => 'maybe',
             Configuration::STATUS_BAR_STYLE => 'pink',
             Configuration::ORIENTATION => 'diagonal',
@@ -164,8 +169,18 @@ final class SlideshowOptionsTest extends TestCase {
         $this->assertSame('#000000', $options->background);
         $this->assertSame(1.0, $options->transition);
         $this->assertFalse($options->showInfo);
+        $this->assertFalse($options->showClock);
         $this->assertFalse($options->randomOrder);
         $this->assertSame('black-translucent', $options->statusBarStyle);
         $this->assertSame('all', $options->orientation);
+    }
+
+    public function testShowClockCanBeConfigured(): void {
+        $options = SlideshowOptions::fromInput(
+            ['album_id' => 'album-1'],
+            $this->configuration([Configuration::SHOW_CLOCK => 'true'])
+        );
+
+        $this->assertTrue($options->showClock);
     }
 }

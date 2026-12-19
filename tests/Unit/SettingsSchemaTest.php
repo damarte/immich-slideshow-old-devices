@@ -20,6 +20,7 @@ final class SettingsSchemaTest extends TestCase {
         $this->assertSame('black-translucent', $defaults[Configuration::STATUS_BAR_STYLE]);
         $this->assertSame('1', $defaults[Configuration::TRANSITION_SECONDS]);
         $this->assertSame('false', $defaults[Configuration::SHOW_INFO]);
+        $this->assertSame('false', $defaults[Configuration::SHOW_CLOCK]);
         $this->assertSame('', $defaults[Configuration::ACTIVE_HOURS]);
     }
 

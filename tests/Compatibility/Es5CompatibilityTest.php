@@ -125,6 +125,16 @@ final class Es5CompatibilityTest extends TestCase {
         $this->assertStringNotContainsString("this.src = '/assets/apple-icon-180.png'", $source);
     }
 
+    public function testMainJsUsesManifestAndClockWithoutModernSyntax(): void {
+        $source = (string)file_get_contents(dirname(__DIR__, 2) . '/public/assets/main.js');
+
+        $this->assertStringContainsString('manifest.php', $source);
+        $this->assertStringContainsString('refreshManifest', $source);
+        $this->assertStringContainsString('XMLHttpRequest', $source);
+        $this->assertStringContainsString('updateClock', $source);
+        $this->assertStringContainsString('showClock', $source);
+    }
+
     private function renderSlideshow(): string {
         $options = new SlideshowOptions(
             'album-1',

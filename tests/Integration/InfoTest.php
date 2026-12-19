@@ -29,6 +29,23 @@ final class InfoTest extends IntegrationTestCase {
         $this->assertSame(['assetId' => $uuid], $requests[1]['query']);
     }
 
+    public function testConditionalRequestReturns304WithEtag(): void {
+        $app = $this->startApp();
+        $url = $app->url('/info.php?asset=11111111-1111-1111-1111-111111111111');
+
+        $first = Http::get($url);
+        $first->assertStatus(200);
+        $etag = $first->header('etag');
+        $this->assertNotNull($etag);
+        $this->assertStringStartsWith('"', $etag);
+
+        $second = Http::get($url, ['If-None-Match: ' . $etag]);
+        $second->assertStatus(304);
+        $this->assertSame('', $second->body);
+        $this->assertSame($etag, $second->header('etag'));
+        $this->assertStringContainsString('public, max-age=3600', (string)$second->header('cache-control'));
+    }
+
     public function testInvalidAssetAndImmichErrors(): void {
         $app = $this->startApp();
 

@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/ImmichException.php';
+require_once __DIR__ . '/HttpCache.php';
 require_once __DIR__ . '/HttpResponse.php';
 require_once __DIR__ . '/HttpClient.php';
 require_once __DIR__ . '/ImageConverter.php';

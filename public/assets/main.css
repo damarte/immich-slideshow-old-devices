@@ -183,3 +183,27 @@ body {
     z-index: 2000;
 }
 .sleep-screen.visible { display: block; }
+
+/* Optional clock/date shown on the sleep screen (SHOW_CLOCK=true) */
+.sleep-clock {
+    position: absolute;
+    top: 38%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: #fff;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+#sleep-time {
+    display: block;
+    font-size: 84px;
+    font-weight: 300;
+    line-height: 1;
+}
+#sleep-date {
+    display: block;
+    margin-top: 10px;
+    font-size: 24px;
+    font-weight: 300;
+    opacity: 0.8;
+}

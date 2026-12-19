@@ -36,6 +36,23 @@ final class ThumbnailTest extends IntegrationTestCase {
         $this->assertSame($raw->body, $response->body);
     }
 
+    public function testConditionalRequestReturns304WithEtag(): void {
+        $app = $this->startApp();
+        $url = $app->url('/thumbnail.php?asset=asset-1');
+
+        $first = Http::get($url);
+        $first->assertStatus(200);
+        $etag = $first->header('etag');
+        $this->assertNotNull($etag);
+        $this->assertStringStartsWith('"', $etag);
+
+        $second = Http::get($url, ['If-None-Match: ' . $etag]);
+        $second->assertStatus(304);
+        $this->assertSame('', $second->body);
+        $this->assertSame($etag, $second->header('etag'));
+        $this->assertStringContainsString('public, max-age=3600', (string)$second->header('cache-control'));
+    }
+
     public function testMissingAssetAndUpstreamErrorsAreNotCacheable(): void {
         $app = $this->startApp();
 

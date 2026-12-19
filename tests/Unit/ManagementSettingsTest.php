@@ -25,6 +25,7 @@ final class ManagementSettingsTest extends TestCase {
             'status_bar_style' => 'black',
             'transition' => '2,5',
             'show_info' => 'true',
+            'show_clock' => 'true',
             'schedule' => 'on',
             'active_from' => '07:00',
             'active_to' => '23:00',
@@ -51,6 +52,7 @@ final class ManagementSettingsTest extends TestCase {
             Configuration::STATUS_BAR_STYLE => 'black',
             Configuration::TRANSITION_SECONDS => '2.5',
             Configuration::SHOW_INFO => 'true',
+            Configuration::SHOW_CLOCK => 'true',
             Configuration::ACTIVE_HOURS => '07:00-23:00',
         ], $settings->toConfiguration());
     }
@@ -146,6 +148,7 @@ final class ManagementSettingsTest extends TestCase {
             Configuration::STATUS_BAR_STYLE => 'black-translucent',
             Configuration::TRANSITION_SECONDS => '1',
             Configuration::SHOW_INFO => 'false',
+            Configuration::SHOW_CLOCK => 'false',
             Configuration::ACTIVE_HOURS => '',
         ], $settings->toConfiguration());
     }
@@ -160,6 +163,7 @@ final class ManagementSettingsTest extends TestCase {
             'status_bar_style' => 'pink',
             'transition' => '99',
             'show_info' => 'maybe',
+            'show_clock' => 'maybe',
         ]));
 
         $this->assertTrue($settings->isValid());
@@ -172,6 +176,7 @@ final class ManagementSettingsTest extends TestCase {
         $this->assertSame('black-translucent', $configuration[Configuration::STATUS_BAR_STYLE]);
         $this->assertSame('1', $configuration[Configuration::TRANSITION_SECONDS]);
         $this->assertSame('false', $configuration[Configuration::SHOW_INFO]);
+        $this->assertSame('false', $configuration[Configuration::SHOW_CLOCK]);
     }
 
     public function testActiveHoursAreCanonicalized(): void {

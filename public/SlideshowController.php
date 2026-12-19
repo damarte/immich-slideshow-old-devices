@@ -34,11 +34,7 @@ class SlideshowController {
         }
 
         try {
-            $service = $this->service ?? new SlideshowService(new ImmichApi(
-                $this->configuration->getString(Configuration::IMMICH_URL),
-                $this->configuration->getString(Configuration::IMMICH_API_KEY)
-            ));
-            $photos = $service->getPhotos($options);
+            $photos = $this->resolveService()->getPhotos($options);
         } catch (SlideshowException $e) {
             ($this->logger)('Slideshow error: ' . $e->getMessage());
             return $this->retryResponse($options);
@@ -48,6 +44,61 @@ class SlideshowController {
         }
 
         return new Response(200, [], SlideshowView::render($options, $photos));
+    }
+
+    /**
+     * Returns the photo manifest used by the slideshow to refresh without a
+     * full page reload.
+     *
+     * @param array<string, mixed> $query
+     */
+    public function manifest(array $query): Response {
+        try {
+            $options = SlideshowOptions::fromInput($query, $this->configuration);
+        } catch (InvalidArgumentException $e) {
+            return $this->jsonResponse(400, ['error' => $e->getMessage()]);
+        }
+
+        try {
+            $photos = $this->resolveService()->getPhotos($options);
+        } catch (SlideshowException $e) {
+            ($this->logger)('Slideshow manifest error: ' . $e->getMessage());
+            return $this->jsonUnavailable();
+        } catch (\Throwable $e) {
+            ($this->logger)('Unexpected slideshow manifest error: ' . $e->getMessage());
+            return $this->jsonUnavailable();
+        }
+
+        return $this->jsonResponse(200, ['photos' => $photos]);
+    }
+
+    private function resolveService(): SlideshowService {
+        return $this->service ?? new SlideshowService(new ImmichApi(
+            $this->configuration->getString(Configuration::IMMICH_URL),
+            $this->configuration->getString(Configuration::IMMICH_API_KEY)
+        ));
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function jsonResponse(int $status, array $data): Response {
+        $body = json_encode($data);
+        if ($body === false) {
+            $body = '{}';
+        }
+        return new Response($status, [
+            'Cache-Control' => 'no-store',
+            'Content-Type' => 'application/json; charset=utf-8',
+        ], $body);
+    }
+
+    private function jsonUnavailable(): Response {
+        return new Response(503, [
+            'Retry-After' => (string)self::RETRY_AFTER,
+            'Cache-Control' => 'no-store',
+            'Content-Type' => 'application/json; charset=utf-8',
+        ], '{"error":"Unable to fetch photos"}');
     }
 
     private function retryResponse(SlideshowOptions $options): Response {

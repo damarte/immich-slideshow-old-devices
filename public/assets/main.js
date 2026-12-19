@@ -21,6 +21,8 @@ var sleeping = false;
 var stopped = false;
 var imageFailureCount = 0;
 var transitionTimeoutId = null;
+var showClock = false;
+var clockIntervalId = null;
 
 /**
  * Initializes the slideshow
@@ -38,6 +40,7 @@ function initSlideshow(config) {
     duration = config.duration * 1000;
     if (config.transition) transitionMs = config.transition * 1000;
     showInfo = !!config.showInfo;
+    showClock = !!config.showClock;
     if (typeof config.activeStart === 'number' && typeof config.activeEnd === 'number') {
         activeStart = config.activeStart;
         activeEnd = config.activeEnd;
@@ -251,9 +254,9 @@ function nextImage() {
         return;
     }
 
-    // Reload page if we've shown all photos
+    // Reload the photo manifest at the end of a cycle without reloading the page
     if (currentIndex === 0) {
-        window.location.reload();
+        refreshManifest();
         return;
     }
 
@@ -286,6 +289,75 @@ function nextImage() {
 
     // Schedule next transition
     scheduleNextTransition();
+}
+
+/**
+ * Fetches an updated photo manifest and starts the new cycle without a reload.
+ */
+function refreshManifest() {
+    if (stopped || sleeping) return;
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', 'manifest.php' + window.location.search, true);
+    xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (stopped || sleeping) return;
+        if (xhr.status !== 200) {
+            window.location.reload();
+            return;
+        }
+        var data = null;
+        try {
+            data = JSON.parse(xhr.responseText);
+        } catch (err) {
+            data = null;
+        }
+        if (!data || !data.photos || !data.photos.length) {
+            window.location.reload();
+            return;
+        }
+        applyManifest(data);
+    };
+    xhr.send(null);
+}
+
+function applyManifest(data) {
+    if (stopped || sleeping) return;
+
+    photos = data.photos;
+    totalPhotos = photos.length;
+    infoCache = {};
+    currentIndex = 0;
+    clearScheduledTimers();
+
+    var firstId = photos[0].id;
+    if (nextImg._assetId !== firstId || nextImg._failed) {
+        loadImage(nextImg, firstId);
+    }
+    currentImg.className = '';
+    nextImg.className = 'active';
+    showPhotoInfo(firstId);
+
+    var temp = currentImg;
+    currentImg = nextImg;
+    nextImg = temp;
+    if (currentImg._failed) {
+        skipFailedPhoto();
+        return;
+    }
+    if (currentImg._loaded) {
+        imageFailureCount = 0;
+    }
+
+    isTransitioning = true;
+    transitionTimeoutId = setTimeout(function () {
+        transitionTimeoutId = null;
+        var nextIndex = (currentIndex + 1) % totalPhotos;
+        loadImage(nextImg, photos[nextIndex].id);
+        loadPhotoInfo(photos[nextIndex].id);
+        isTransitioning = false;
+        scheduleNextTransition();
+    }, transitionMs);
 }
 
 /**
@@ -360,10 +432,30 @@ function checkSchedule() {
     }
 }
 
+function pad2(value) {
+    return value < 10 ? '0' + value : String(value);
+}
+
+function updateClock() {
+    var timeEl = document.getElementById('sleep-time');
+    var dateEl = document.getElementById('sleep-date');
+    if (!timeEl || !dateEl) return;
+    var now = new Date();
+    timeEl.textContent = pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+    dateEl.textContent = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + now.getFullYear();
+}
+
+function startClock() {
+    if (!showClock || clockIntervalId !== null) return;
+    updateClock();
+    clockIntervalId = setInterval(updateClock, 1000);
+}
+
 function goToSleep() {
     sleeping = true;
     clearScheduledTimers();
     document.getElementById('sleep-screen').className = 'sleep-screen visible';
+    startClock();
     // Stop showing (and fetching) photos while asleep
     if (currentImg) {
         currentImg.removeAttribute('src');

@@ -153,8 +153,87 @@ final class SlideshowControllerTest extends TestCase {
         $this->assertStringContainsString('duration: 12', $html);
         $this->assertStringContainsString('transition: 2.5', $html);
         $this->assertStringContainsString('showInfo: true', $html);
+        $this->assertStringContainsString('showClock: false', $html);
+        $this->assertStringNotContainsString('id="sleep-clock"', $html);
         $this->assertStringContainsString('activeStart: 1080', $html);
         $this->assertStringContainsString('activeEnd: 120', $html);
         $this->assertMatchesRegularExpression('/photos:\s*\[\{"id":"asset-1","orientation":"landscape"\},\{"id":"asset-2","orientation":"portrait"\}\]/', $html);
+    }
+
+    public function testSuccessfulRequestRendersClockOnSleepScreenWhenEnabled(): void {
+        $gateway = (new FakeImmichGateway())->withAlbums([
+            'album-1' => [['id' => 'asset-1', 'orientation' => 'landscape']],
+        ]);
+        $service = new SlideshowService($gateway, static function (string $message): void {});
+        $controller = new SlideshowController(
+            $this->configuration([], [Configuration::SHOW_CLOCK => 'true']),
+            $service
+        );
+
+        $html = $controller->handle(['album_id' => 'album-1'])->body;
+
+        $this->assertStringContainsString('showClock: true', $html);
+        $this->assertStringContainsString('id="sleep-clock"', $html);
+        $this->assertStringContainsString('id="sleep-time"', $html);
+        $this->assertStringContainsString('id="sleep-date"', $html);
+    }
+
+    public function testManifestReturnsPhotosAsJson(): void {
+        $gateway = (new FakeImmichGateway())->withAlbums([
+            'album-1' => [
+                ['id' => 'asset-1', 'orientation' => 'landscape'],
+                ['id' => 'asset-2', 'orientation' => 'portrait'],
+            ],
+        ]);
+        $service = new SlideshowService($gateway, static function (string $message): void {});
+        $controller = new SlideshowController($this->configuration(), $service);
+
+        $response = $controller->manifest(['album_id' => 'album-1']);
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame('no-store', $response->headers['Cache-Control']);
+        $this->assertStringContainsString('application/json', $response->headers['Content-Type']);
+        $this->assertSame([
+            'photos' => [
+                ['id' => 'asset-1', 'orientation' => 'landscape'],
+                ['id' => 'asset-2', 'orientation' => 'portrait'],
+            ],
+        ], json_decode($response->body, true));
+    }
+
+    public function testManifestRejectsMissingAlbumId(): void {
+        $controller = new SlideshowController($this->configuration());
+
+        $response = $controller->manifest([]);
+
+        $this->assertSame(400, $response->status);
+        $this->assertSame('no-store', $response->headers['Cache-Control']);
+        $this->assertSame(
+            ['error' => "Missing required parameter 'album_id'"],
+            json_decode($response->body, true)
+        );
+    }
+
+    public function testManifestFailureReturnsUnavailableJsonWithoutDetails(): void {
+        $logs = [];
+        $gateway = (new FakeImmichGateway())->withAlbums(['album-1' => []]);
+        $service = new SlideshowService($gateway, static function (string $message): void {});
+        $controller = new SlideshowController(
+            $this->configuration(),
+            $service,
+            static function (string $message) use (&$logs): void {
+                $logs[] = $message;
+            }
+        );
+
+        $response = $controller->manifest(['album_id' => 'album-1']);
+
+        $this->assertSame(503, $response->status);
+        $this->assertSame('15', $response->headers['Retry-After']);
+        $this->assertSame('no-store', $response->headers['Cache-Control']);
+        $this->assertSame(['error' => 'Unable to fetch photos'], json_decode($response->body, true));
+        $this->assertStringNotContainsString('No photos found', $response->body);
+        $this->assertCount(1, $logs);
+        $this->assertStringContainsString('No photos found', $logs[0]);
     }
 }

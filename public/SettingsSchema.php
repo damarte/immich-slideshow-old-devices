@@ -15,6 +15,7 @@ final class SettingsSchema {
     public const DEFAULT_STATUS_BAR = 'black-translucent';
     public const DEFAULT_TRANSITION = 1.0;
     public const DEFAULT_SHOW_INFO = false;
+    public const DEFAULT_SHOW_CLOCK = false;
     public const DEFAULT_ACTIVE_FROM = '07:00';
     public const DEFAULT_ACTIVE_TO = '23:00';
 
@@ -38,6 +39,7 @@ final class SettingsSchema {
             Configuration::STATUS_BAR_STYLE => self::DEFAULT_STATUS_BAR,
             Configuration::TRANSITION_SECONDS => (string)self::DEFAULT_TRANSITION,
             Configuration::SHOW_INFO => self::booleanString(self::DEFAULT_SHOW_INFO, false),
+            Configuration::SHOW_CLOCK => self::booleanString(self::DEFAULT_SHOW_CLOCK, false),
             Configuration::ACTIVE_HOURS => '',
         ];
     }

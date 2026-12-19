@@ -27,8 +27,15 @@ try {
         $date = "$m[3]/$m[2]/$m[1]";
     }
 
+    $body = (string)json_encode(['date' => $date, 'albums' => $info['albums']]);
+    $etag = HttpCache::etag('application/json; charset=utf-8', $body);
     header('Cache-Control: public, max-age=3600');
-    echo json_encode(['date' => $date, 'albums' => $info['albums']]);
+    header('ETag: ' . $etag);
+    if (HttpCache::matches(HttpCache::ifNoneMatchFromServer($_SERVER), $etag)) {
+        http_response_code(304);
+        exit;
+    }
+    echo $body;
 } catch (\Throwable $e) {
     error_log('Unable to fetch asset info in info.php: ' . $e->getMessage());
     header('Cache-Control: no-store');

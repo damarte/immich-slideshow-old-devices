@@ -140,6 +140,10 @@ $show_info = SettingsSchema::boolean(
     $configuration->get(Configuration::SHOW_INFO),
     SettingsSchema::DEFAULT_SHOW_INFO
 );
+$show_clock = SettingsSchema::boolean(
+    $configuration->get(Configuration::SHOW_CLOCK),
+    SettingsSchema::DEFAULT_SHOW_CLOCK
+);
 $active_hours = SettingsSchema::parseActiveHours($configuration->get(Configuration::ACTIVE_HOURS));
 $schedule_on = $active_hours !== null;
 $active_from = $active_hours['from'] ?? SettingsSchema::DEFAULT_ACTIVE_FROM;
@@ -307,6 +311,13 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
                     <select name="show_info" id="show_info">
                         <option value="true" <?= $show_info ? 'selected' : '' ?>>On</option>
                         <option value="false" <?= !$show_info ? 'selected' : '' ?>>Off</option>
+                    </select>
+                </div>
+                <div class="flex" style="flex:1; flex-direction: column;">
+                    <label for="show_clock">Clock on sleep screen</label>
+                    <select name="show_clock" id="show_clock">
+                        <option value="true" <?= $show_clock ? 'selected' : '' ?>>On</option>
+                        <option value="false" <?= !$show_clock ? 'selected' : '' ?>>Off</option>
                     </select>
                 </div>
             </div>

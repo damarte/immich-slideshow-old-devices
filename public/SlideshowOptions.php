@@ -13,7 +13,8 @@ final class SlideshowOptions {
         public ActiveHours $activeHours,
         public bool $randomOrder,
         public string $statusBarStyle,
-        public string $orientation
+        public string $orientation,
+        public bool $showClock = false
     ) {
     }
 
@@ -66,6 +67,11 @@ final class SlideshowOptions {
             ? (string)$query_orientation
             : SettingsSchema::orientation($configuration->get(Configuration::ORIENTATION));
 
+        $show_clock = SettingsSchema::boolean(
+            $query['clock'] ?? $configuration->get(Configuration::SHOW_CLOCK),
+            SettingsSchema::DEFAULT_SHOW_CLOCK
+        );
+
         return new self(
             (string)$album_id,
             $carousel_duration,
@@ -75,7 +81,8 @@ final class SlideshowOptions {
             $active_hours,
             $random_order,
             $status_bar_style,
-            $orientation
+            $orientation,
+            $show_clock
         );
     }
 }

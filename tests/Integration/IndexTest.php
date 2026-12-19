@@ -32,6 +32,8 @@ final class IndexTest extends IntegrationTestCase {
         $this->assertStringContainsString('duration: 5', $response->body);
         $this->assertStringContainsString('transition: 1,', $response->body);
         $this->assertStringContainsString('showInfo: false', $response->body);
+        $this->assertStringContainsString('showClock: false', $response->body);
+        $this->assertStringNotContainsString('id="sleep-clock"', $response->body);
         $this->assertStringContainsString('activeStart: null', $response->body);
         $this->assertStringContainsString('activeEnd: null', $response->body);
         $this->assertStringContainsString('<meta name="theme-color" content="#000000"/>', $response->body);
@@ -79,6 +81,18 @@ final class IndexTest extends IntegrationTestCase {
         $this->assertCount(1, $requests);
         $body = json_decode($requests[0]['body'], true);
         $this->assertTrue($body['isFavorite']);
+    }
+
+    public function testClockOnSleepScreenCanBeEnabledByConfig(): void {
+        $app = $this->startApp(['ALBUM_ID' => 'album-1', 'SHOW_CLOCK' => 'true']);
+
+        $response = Http::get($app->url('/'));
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('showClock: true', $response->body);
+        $this->assertStringContainsString('id="sleep-clock"', $response->body);
+        $this->assertStringContainsString('id="sleep-time"', $response->body);
+        $this->assertStringContainsString('id="sleep-date"', $response->body);
     }
 
     public function testMultipleSourcesAreCombinedAndDeduplicated(): void {

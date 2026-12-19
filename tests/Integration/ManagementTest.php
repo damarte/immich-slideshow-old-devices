@@ -42,6 +42,7 @@ final class ManagementTest extends IntegrationTestCase {
         $this->assertMatchesRegularExpression('/<select name="crop" id="crop">.*?<option value="true"[^>]*selected/s', $response->body);
         $this->assertMatchesRegularExpression('/<select name="orientation" id="orientation">.*?<option value="all"[^>]*selected/s', $response->body);
         $this->assertMatchesRegularExpression('/<select name="status_bar_style" id="status_bar_style">.*?<option value="black-translucent"[^>]*selected/s', $response->body);
+        $this->assertMatchesRegularExpression('/<select name="show_clock" id="show_clock">.*?<option value="false"[^>]*selected/s', $response->body);
         $this->assertStringContainsString('colorNameToHex("#000000")', $response->body);
     }
 
@@ -102,6 +103,7 @@ final class ManagementTest extends IntegrationTestCase {
             'status_bar_style' => 'black',
             'transition' => '2,5',
             'show_info' => 'true',
+            'show_clock' => 'true',
             'schedule' => 'on',
             'active_from' => '07:00',
             'active_to' => '23:00',
@@ -126,6 +128,7 @@ final class ManagementTest extends IntegrationTestCase {
             'STATUS_BAR_STYLE' => 'black',
             'TRANSITION_SECONDS' => '2.5',
             'SHOW_INFO' => 'true',
+            'SHOW_CLOCK' => 'true',
             'ACTIVE_HOURS' => '07:00-23:00',
         ], $app->readConfig());
     }
