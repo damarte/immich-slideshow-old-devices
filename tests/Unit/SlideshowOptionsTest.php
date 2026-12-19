@@ -6,8 +6,8 @@ namespace Tests\Unit;
 
 use Configuration;
 use InvalidArgumentException;
-use SlideshowOptions;
 use PHPUnit\Framework\TestCase;
+use SlideshowOptions;
 
 final class SlideshowOptionsTest extends TestCase {
     private string $configFile;

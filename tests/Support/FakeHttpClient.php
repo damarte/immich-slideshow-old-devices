@@ -52,10 +52,6 @@ final class FakeHttpClient implements HttpClient {
         if (is_callable($response)) {
             return $response($method, $url, $headers, $body);
         }
-        if ($response instanceof \HttpResponse) {
-            return $response;
-        }
-
-        throw new RuntimeException('Invalid fake response');
+        return $response;
     }
 }

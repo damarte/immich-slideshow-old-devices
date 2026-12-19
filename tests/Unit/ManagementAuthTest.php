@@ -47,7 +47,6 @@ final class ManagementAuthTest extends TestCase {
 
     public function testVerifiesPasswordHash(): void {
         $hash = password_hash('s3cret', PASSWORD_BCRYPT, ['cost' => 4]);
-        $this->assertIsString($hash);
         $auth = new ManagementAuth('admin', $hash);
 
         $this->assertTrue($auth->verify('admin', 's3cret'));

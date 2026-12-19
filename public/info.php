@@ -1,4 +1,5 @@
 <?php
+
 // Returns the date and album names of one photo, for the slideshow overlay
 require_once __DIR__ . '/bootstrap.php';
 

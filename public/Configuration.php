@@ -2,6 +2,7 @@
 
 class Configuration {
     private const CONFIG_FILE = 'config.json';
+    /** @var array<string, mixed> */
     private array $fileConfig = [];
     /** @var callable(string): (string|false) */
     private $envProvider;
@@ -49,7 +50,7 @@ class Configuration {
         return __DIR__ . '/' . $file;
     }
 
-    public function get(string $key) {
+    public function get(string $key): mixed {
         if (isset($this->fileConfig[$key])) {
             return $this->fileConfig[$key];
         }
@@ -86,6 +87,8 @@ class Configuration {
     /**
      * Writes config.json atomically (temp file in the same directory + rename)
      * so concurrent requests cannot read a half-written file.
+     *
+     * @param array<string, mixed> $config
      */
     public static function save(array $config, ?string $configFile = null): void {
         $file = self::resolvePath($configFile);

@@ -64,24 +64,36 @@ final class FakeImmichGateway implements ImmichGateway {
         return $this;
     }
 
+    /**
+     * @return array<int, array{id: string, orientation: string}>
+     */
     public function getAlbumAssets(string $album_id): array {
         $this->calls[] = ['method' => 'album', 'argument' => $album_id];
         $this->throwIfFailing('album');
         return $this->albums[$album_id] ?? [];
     }
 
+    /**
+     * @return array<int, array{id: string, orientation: string}>
+     */
     public function getFavoriteAssets(): array {
         $this->calls[] = ['method' => 'favorites', 'argument' => null];
         $this->throwIfFailing('favorites');
         return $this->favorites;
     }
 
+    /**
+     * @return array<int, array{id: string, orientation: string}>
+     */
     public function getAssetsByDate(?string $after, ?string $before): array {
         $this->calls[] = ['method' => 'date', 'argument' => [$after, $before]];
         $this->throwIfFailing('date');
         return $this->dates[($after ?? '') . '|' . ($before ?? '')] ?? [];
     }
 
+    /**
+     * @return array<int, array{id: string, orientation: string}>
+     */
     public function getAssetsByTag(string $tag): array {
         $this->calls[] = ['method' => 'tag', 'argument' => $tag];
         $this->throwIfFailing('tag');

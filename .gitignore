@@ -4,6 +4,8 @@ vendor/
 .test-image.stamp
 .phpunit.cache/
 .phpunit.result.cache
+.phpstan.cache/
+.php-cs-fixer.cache
 
 .vscode/*
 !.vscode/settings.json

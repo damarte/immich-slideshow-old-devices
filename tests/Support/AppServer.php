@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use RuntimeException;
-
 /**
  * Serves a copy of public/ with `php -S` and the given environment.
  */

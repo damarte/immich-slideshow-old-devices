@@ -9,16 +9,19 @@ concurrency:
   group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   compatibility:
     name: Compatibility guardrails (ES5/CSS)
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.4'
           extensions: curl, gd, mbstring
@@ -26,7 +29,7 @@ jobs:
           tools: composer:v2
 
       - name: Cache Composer downloads
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.composer/cache
           key: composer-${{ runner.os }}-8.4-${{ hashFiles('composer.lock') }}
@@ -49,10 +52,10 @@ jobs:
         php: ['8.4', '8.5']
     steps:
       - name: Check out the repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
           extensions: curl, gd, mbstring
@@ -60,7 +63,7 @@ jobs:
           tools: composer:v2
 
       - name: Cache Composer downloads
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.composer/cache
           key: composer-${{ runner.os }}-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
@@ -76,6 +79,18 @@ jobs:
           set -e
           find public tests -name '*.php' -print0 | xargs -0 -n1 php -l
           composer validate --no-check-publish
+
+      - name: Audit Composer dependencies
+        if: matrix.php == '8.5'
+        run: composer audit --no-interaction
+
+      - name: Check code style
+        if: matrix.php == '8.5'
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff --using-cache=no
+
+      - name: Run PHPStan
+        if: matrix.php == '8.5'
+        run: vendor/bin/phpstan analyse --no-progress
 
       - name: Run unit and integration tests
         run: vendor/bin/phpunit --testsuite Unit,Integration

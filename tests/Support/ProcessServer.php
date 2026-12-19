@@ -56,7 +56,7 @@ class ProcessServer {
         if ($this->process === null) {
             return;
         }
-        if (proc_get_status($this->process)['running'] ?? false) {
+        if (proc_get_status($this->process)['running']) {
             proc_terminate($this->process);
         }
         proc_close($this->process);
@@ -86,16 +86,7 @@ class ProcessServer {
      * @return array<string, string>
      */
     protected static function baseEnv(array $env): array {
-        $inherited = getenv();
-        if (!is_array($inherited)) {
-            $inherited = [];
-        }
-        $child = [];
-        foreach ($inherited as $key => $value) {
-            if (is_string($value)) {
-                $child[(string)$key] = $value;
-            }
-        }
+        $child = getenv();
         // Do not leak application settings from the host into the test servers.
         foreach ([
             'IMMICH_URL', 'IMMICH_API_KEY', 'ALBUM_ID', 'CAROUSEL_DURATION',
@@ -119,7 +110,7 @@ class ProcessServer {
         $deadline = microtime(true) + 5.0;
         while (microtime(true) < $deadline) {
             $status = proc_get_status($process);
-            if (!($status['running'] ?? false)) {
+            if (!$status['running']) {
                 $log = is_file($logFile) ? (string)file_get_contents($logFile) : '';
                 throw new RuntimeException("Server exited before listening on port $port\n$log");
             }

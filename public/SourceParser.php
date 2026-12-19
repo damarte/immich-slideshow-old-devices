@@ -28,6 +28,9 @@ class SourceParser {
 
     /**
      * Removes duplicate photos by asset ID, keeping the first occurrence.
+     *
+     * @param array<int, array<string, mixed>> $photos
+     * @return array<int, array<string, mixed>>
      */
     public static function dedupePhotos(array $photos): array {
         $seen = [];

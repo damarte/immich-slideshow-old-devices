@@ -7,6 +7,8 @@
         "php": ">=8.3"
     },
     "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^11.5 || ^12.0"
     },
     "autoload-dev": {
@@ -15,7 +17,10 @@
         }
     },
     "scripts": {
-        "test": "phpunit"
+        "test": "phpunit",
+        "analyze": "phpstan analyse --no-progress",
+        "cs": "php-cs-fixer fix --dry-run --diff --using-cache=no",
+        "cs-fix": "php-cs-fixer fix --using-cache=no"
     },
     "config": {
         "sort-packages": true

@@ -80,6 +80,9 @@ final class SourceParserTest extends TestCase {
         ];
     }
 
+    /**
+     * @param array<string, string> $expected
+     */
     #[DataProvider('parseCases')]
     public function testParsesSources(string $source, array $expected): void {
         $this->assertSame($expected, SourceParser::parse($source));

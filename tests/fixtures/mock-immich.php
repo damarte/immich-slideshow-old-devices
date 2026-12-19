@@ -24,6 +24,10 @@ foreach ($rawHeaders as $name => $value) {
 
 $logFile = getenv('MOCK_LOG_FILE');
 
+/**
+ * @param array<string, mixed> $query
+ * @param array<string, string> $headers
+ */
 function logRequest(?string $logFile, string $method, string $path, array $query, string $body, array $headers): void {
     if (!$logFile) {
         return;
@@ -47,6 +51,9 @@ function respondJson(int $status, mixed $data): never {
     exit;
 }
 
+/**
+ * @return array<string, array<string, mixed>>
+ */
 function allAssets(): array {
     $base = [
         'asset-land' => [1600, 900, false, false],
@@ -80,6 +87,10 @@ function allAssets(): array {
     return $assets;
 }
 
+/**
+ * @param array<int, string> $ids
+ * @return array<int, array<string, mixed>>
+ */
 function assetItems(array $ids): array {
     $all = allAssets();
     $items = [];
@@ -91,6 +102,9 @@ function assetItems(array $ids): array {
     return $items;
 }
 
+/**
+ * @return array<string, array<string, string>>
+ */
 function infoAssets(): array {
     return [
         '11111111-1111-1111-1111-111111111111' => [
@@ -109,6 +123,9 @@ function infoAssets(): array {
     ];
 }
 
+/**
+ * @return array<int, array<string, mixed>>
+ */
 function albums(): array {
     return [
         ['id' => 'album-1', 'albumName' => 'Family', 'albumThumbnailAssetId' => 'asset-1'],
@@ -117,6 +134,9 @@ function albums(): array {
     ];
 }
 
+/**
+ * @return array<int, array<string, string>>
+ */
 function albumsForAsset(string $assetId): array {
     $byAsset = [
         '11111111-1111-1111-1111-111111111111' => [

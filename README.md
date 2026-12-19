@@ -123,7 +123,12 @@ A [`Makefile`](Makefile) wraps the common Docker workflows so no local PHP or Co
 | `make test-integration` | Run integration tests only |
 | `make test-compat` | Run the ES5/CSS compatibility guardrails only |
 | `make lint` | Lint PHP files and validate `composer.json` |
-| `make ci` | Run dependencies, lint and tests locally |
+| `make analyze` | Run PHPStan static analysis (level 6) |
+| `make cs` | Check PHP code style with PHP-CS-Fixer |
+| `make cs-fix` | Automatically fix PHP code style |
+| `make audit` | Audit Composer dependencies for known vulnerabilities |
+| `make coverage` | Run tests with code coverage using PCOV |
+| `make ci` | Run lint, code style, PHPStan, audit and all tests locally |
 | `make clean` | Remove test caches |
 
 ### Tests
@@ -148,6 +153,16 @@ make test
 ```
 
 `make deps` and `make test` use the development image defined in [`Dockerfile.test`](Dockerfile.test). GitHub Actions runs the unit and integration tests on PHP 8.4 and 8.5 for every push to `main` and every pull request.
+
+### Code quality and security checks
+
+- **PHPStan** runs at level 6 over `public/` and `tests/` (`phpstan.neon`); CI executes it on the PHP 8.5 matrix job.
+- **PHP-CS-Fixer** checks the style rules in `.php-cs-fixer.dist.php`; CI fails on any diff. Use `make cs-fix` to apply them locally.
+- **`composer audit`** runs in CI to fail on known vulnerable Composer dependencies.
+- **Dependabot** (`.github/dependabot.yml`) opens weekly updates for Composer, GitHub Actions and Docker.
+- GitHub Actions are pinned to commit SHAs; Dependabot keeps those pins updated.
+- The release workflow builds the production image, scans it with **Trivy** and fails on `HIGH`/`CRITICAL` vulnerabilities before pushing to Docker Hub.
+- `make coverage` is optional and uses **PCOV** from the test image; it is not part of the regular CI run so the test suite stays fast.
 
 ## Running without Docker
 

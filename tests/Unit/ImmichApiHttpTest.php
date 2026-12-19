@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use HttpResponse;
 use HttpTransportException;
 use ImmichApi;
 use ImmichHttpException;
 use ImmichResponseException;
 use InvalidArgumentException;
-use HttpResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
 use TagNotFoundException;
 use Tests\Support\FakeHttpClient;
 use Tests\Support\FakeImageConverter;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 
 final class ImmichApiHttpTest extends TestCase {
     /** @var string[] */

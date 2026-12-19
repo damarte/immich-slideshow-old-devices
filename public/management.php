@@ -56,12 +56,12 @@ if (!is_string($csrf_token) || $csrf_token === '') {
     $_SESSION['csrf_token'] = $csrf_token;
 }
 
-$message = "";
+$message = '';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'update') {
     if (!ManagementAuth::verifyCsrfToken($csrf_token, $_POST['csrf_token'] ?? null)) {
         http_response_code(403);
-        $message = "Error: Invalid or missing CSRF token. Reload the page and try again.";
+        $message = 'Error: Invalid or missing CSRF token. Reload the page and try again.';
     } else {
         $settings = ManagementSettings::fromPost($_POST);
 
@@ -70,10 +70,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') ==
         } else {
             try {
                 Configuration::save($settings->toConfiguration());
-                $message = "Settings saved";
+                $message = 'Settings saved';
             } catch (Throwable $e) {
                 error_log('Unable to save configuration: ' . $e->getMessage());
-                $message = "Error: Unable to save configuration";
+                $message = 'Error: Unable to save configuration';
             }
         }
     }
@@ -97,11 +97,11 @@ try {
         $favorites_thumbnail_asset_id = $api->getFirstFavoriteAssetId();
     } catch (Exception $e) {
         // The favorites card is still shown with a placeholder thumbnail
-        error_log("Warning: Unable to fetch favorites thumbnail - " . $e->getMessage());
+        error_log('Warning: Unable to fetch favorites thumbnail - ' . $e->getMessage());
     }
 } catch (Throwable $e) {
     error_log('Unable to fetch albums: ' . $e->getMessage());
-    $message = "Error: Unable to fetch albums";
+    $message = 'Error: Unable to fetch albums';
 }
 
 // Get configuration using the shared defaults
@@ -155,7 +155,7 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
                 $favorites_id = Configuration::FAVORITES_ID;
                 $favorites_thumbnail = $favorites_thumbnail_asset_id
                     ? "thumbnail.php?asset=$favorites_thumbnail_asset_id"
-                    : "assets/apple-icon-180.png";
+                    : 'assets/apple-icon-180.png';
                 $favorites_checked = in_array($favorites_id, $album_ids) ? 'checked' : '';
             ?>
             <label for="<?= $favorites_id ?>">
@@ -168,7 +168,7 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
             </label>
             <?php foreach ($albums as $album):
                 $assetId = $album['albumThumbnailAssetId'] ?? null;
-                $thumbnailUrl = $assetId ? "thumbnail.php?asset=$assetId" : "";
+                $thumbnailUrl = $assetId ? "thumbnail.php?asset=$assetId" : '';
                 
                 // Check if THIS album ID exists in our saved array
                 $checked = in_array($album['id'], $album_ids) ? 'checked' : '';

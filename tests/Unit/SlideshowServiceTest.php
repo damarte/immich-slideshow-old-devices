@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use ActiveHours;
+use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use SlideshowException;
 use SlideshowOptions;
 use SlideshowService;
 use Tests\Support\FakeImmichGateway;
-use PHPUnit\Framework\TestCase;
 
 final class SlideshowServiceTest extends TestCase {
     private function options(

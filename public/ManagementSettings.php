@@ -18,6 +18,9 @@ final class ManagementSettings {
 
     /**
      * @param array<string, mixed> $post
+     * @param string[] $selectedAlbums
+     * @param string[] $extraSources
+     * @param string[] $invalidSources
      */
     private function __construct(
         array $post,

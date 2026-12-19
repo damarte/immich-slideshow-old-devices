@@ -7,3 +7,5 @@ README.md
 vendor
 .test-image.stamp
 .phpunit.cache
+.phpstan.cache
+.php-cs-fixer.cache

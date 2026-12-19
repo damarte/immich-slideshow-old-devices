@@ -1,4 +1,5 @@
 <?php
+
 // Readiness probe: checks that Immich is reachable with the configured API key.
 require_once __DIR__ . '/bootstrap.php';
 

@@ -37,7 +37,7 @@ class ImmichApi implements ImmichGateway {
     /**
      * Get albums
      *
-     * @return array List of albums
+     * @return array<mixed> List of albums
      * @throws ImmichException If there's an error in the request
      */
     public function getAlbums(): array {
@@ -63,7 +63,7 @@ class ImmichApi implements ImmichGateway {
      * Get album assets
      *
      * @param string $album_id Album ID
-     * @return array List of album assets
+     * @return array<int, array{id: string, orientation: string}> List of album assets
      * @throws ImmichException If there's an error in the request
      */
     public function getAlbumAssets(string $album_id): array {
@@ -77,7 +77,7 @@ class ImmichApi implements ImmichGateway {
     /**
      * Get favorite assets
      *
-     * @return array List of favorite assets
+     * @return array<int, array{id: string, orientation: string}> List of favorite assets
      * @throws ImmichException If there's an error in the request
      */
     public function getFavoriteAssets(): array {
@@ -89,7 +89,7 @@ class ImmichApi implements ImmichGateway {
      *
      * @param string|null $after  Start date, YYYY-MM-DD (inclusive)
      * @param string|null $before End date, YYYY-MM-DD (inclusive)
-     * @return array List of assets
+     * @return array<int, array{id: string, orientation: string}> List of assets
      * @throws ImmichException If there's an error in the request
      */
     public function getAssetsByDate(?string $after, ?string $before): array {
@@ -108,7 +108,7 @@ class ImmichApi implements ImmichGateway {
      * Get photos with a given tag
      *
      * @param string $tag Tag name, full path (Parent/Child) or tag ID
-     * @return array List of assets
+     * @return array<int, array{id: string, orientation: string}> List of assets
      * @throws ImmichException If the tag does not exist or the request fails
      */
     public function getAssetsByTag(string $tag): array {
@@ -166,10 +166,10 @@ class ImmichApi implements ImmichGateway {
      * Immich v3 removed assets from GET /api/albums/{id}.
      * Use POST /api/search/metadata instead, paginating until done.
      *
-     * @param array $filters Search filters (e.g. albumIds, isFavorite)
+     * @param array<string, mixed> $filters Search filters (e.g. albumIds, isFavorite)
      * @param int $size Page size
      * @param bool $paginate Whether to fetch all pages or just the first one
-     * @return array List of assets
+     * @return array<int, array{id: string, orientation: string}> List of assets
      * @throws ImmichException If there's an error in the request
      */
     private function searchAssets(array $filters, int $size = 1000, bool $paginate = true): array {
@@ -219,7 +219,7 @@ class ImmichApi implements ImmichGateway {
 
                 $photos[] = [
                     'id' => $asset['id'],
-                    'orientation' => $orientation
+                    'orientation' => $orientation,
                 ];
             }
 
@@ -235,8 +235,9 @@ class ImmichApi implements ImmichGateway {
      *
      * @param string $asset_id Asset ID
      * @param string $size Thumbnail size
-     * @return array [string $content_type, string $image_data]
+     * @return array{0: string, 1: string} [string $content_type, string $image_data]
      * @throws ImmichException If there's an error in the request or conversion
+     * @throws InvalidArgumentException If the asset ID or size is invalid
      */
     public function getAsset(string $asset_id, string $size): array {
         if (empty($asset_id) || empty($size)) {
@@ -282,16 +283,17 @@ class ImmichApi implements ImmichGateway {
      * Capture date and album names of one asset, for the photo info overlay
      *
      * @param string $asset_id Asset ID
-     * @return array ['date' => string|null, 'albums' => string[]]
+     * @return array{date: string|null, albums: array<int, string>} ['date' => string|null, 'albums' => string[]]
      * @throws ImmichException If there's an error in the request
+     * @throws InvalidArgumentException If the asset ID is invalid
      */
     public function getAssetInfo(string $asset_id): array {
         if (!AssetId::isValid($asset_id)) {
             throw new InvalidArgumentException('Invalid asset ID');
         }
         $encoded_id = AssetId::encode($asset_id);
-        $asset = $this->getJson("/api/assets/" . $encoded_id);
-        $albums = $this->getJson("/api/albums?assetId=" . rawurlencode($asset_id));
+        $asset = $this->getJson('/api/assets/' . $encoded_id);
+        $albums = $this->getJson('/api/albums?assetId=' . rawurlencode($asset_id));
 
         $names = [];
         foreach ($albums as $album) {
@@ -309,6 +311,8 @@ class ImmichApi implements ImmichGateway {
 
     /**
      * GET a JSON endpoint of the Immich API
+     *
+     * @return array<mixed>
      */
     private function getJson(string $path): array {
         $response = $this->send('GET', $this->immich_url . $path, $this->jsonHeaders(), null, false, 15);
@@ -344,7 +348,7 @@ class ImmichApi implements ImmichGateway {
         try {
             return $this->http->request($method, $url, $headers, $body, $followRedirects, $timeout);
         } catch (HttpTransportException $e) {
-            $error = "Error: " . $e->getMessage();
+            $error = 'Error: ' . $e->getMessage();
             $this->log($error);
             throw new ImmichHttpException($error, 0, $e);
         }

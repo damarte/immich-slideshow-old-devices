@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Compatibility;
 
 use ActiveHours;
-use SlideshowOptions;
-use SlideshowView;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SlideshowOptions;
+use SlideshowView;
 
 /**
  * Guardrails for the slideshow page served to old devices: it must stay ES5

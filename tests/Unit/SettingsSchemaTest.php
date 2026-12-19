@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use Configuration;
-use SettingsSchema;
 use PHPUnit\Framework\TestCase;
+use SettingsSchema;
 
 final class SettingsSchemaTest extends TestCase {
     public function testDefaultsAreSharedWithConfigurationKeys(): void {

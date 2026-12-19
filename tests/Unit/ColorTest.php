@@ -28,6 +28,9 @@ final class ColorTest extends TestCase {
         ];
     }
 
+    /**
+     * @param array{int, int, int} $expected
+     */
     #[DataProvider('validColors')]
     public function testParsesValidColors(string $value, array $expected): void {
         $this->assertSame($expected, Color::parse($value));

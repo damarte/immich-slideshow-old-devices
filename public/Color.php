@@ -20,6 +20,8 @@ class Color {
     /**
      * Converts a CSS color (#rgb, #rrggbb or a common color name) to RGB.
      * Without this, names like "black" were parsed as hex and became green.
+     *
+     * @return array{0: int, 1: int, 2: int}
      */
     public static function parse(string $color): array {
         $value = strtolower(trim($color));
