@@ -21,6 +21,7 @@ services:
       - SHOW_INFO=${SHOW_INFO:-false}
       - SHOW_CLOCK=${SHOW_CLOCK:-false}
       - ACTIVE_HOURS=${ACTIVE_HOURS:-} # e.g. 07:00-23:00, empty = always on
+      - RESTRICT_TO_ENABLED=${RESTRICT_TO_ENABLED:-false} # only allow enabled sources via album_id
       - MANAGEMENT_USER=${MANAGEMENT_USER:-} # optional Basic auth for /management.php
       - MANAGEMENT_PASSWORD=${MANAGEMENT_PASSWORD:-} # optional; plain value or password_hash() output
     volumes:

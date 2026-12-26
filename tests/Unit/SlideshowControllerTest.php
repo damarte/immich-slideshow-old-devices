@@ -204,6 +204,36 @@ final class SlideshowControllerTest extends TestCase {
         ], json_decode($response->body, true));
     }
 
+    public function testRestrictedSourceReturnsForbidden(): void {
+        $gateway = (new FakeImmichGateway())->withAlbums([
+            'album-1' => [['id' => 'asset-1', 'orientation' => 'landscape']],
+        ]);
+        $service = new SlideshowService($gateway, static function (string $message): void {});
+        $controller = new SlideshowController(
+            $this->configuration([], [
+                Configuration::ALBUM_ID => 'album-1',
+                Configuration::RESTRICT_TO_ENABLED => 'true',
+            ]),
+            $service
+        );
+
+        $page = $controller->handle(['album_id' => 'album-2']);
+        $this->assertSame(403, $page->status);
+        $this->assertSame('no-store', $page->headers['Cache-Control']);
+        $this->assertSame('Error: Source is not enabled: album-2', $page->body);
+
+        $manifest = $controller->manifest(['album_id' => 'album-2']);
+        $this->assertSame(403, $manifest->status);
+        $this->assertSame('no-store', $manifest->headers['Cache-Control']);
+        $this->assertSame(
+            ['error' => 'Source is not enabled: album-2'],
+            json_decode($manifest->body, true)
+        );
+
+        $allowed = $controller->handle(['album_id' => 'album-1']);
+        $this->assertSame(200, $allowed->status);
+    }
+
     public function testManifestRejectsMissingAlbumId(): void {
         $controller = new SlideshowController($this->configuration());
 

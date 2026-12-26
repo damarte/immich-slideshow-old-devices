@@ -26,6 +26,7 @@ final class ManagementSettingsTest extends TestCase {
             'transition' => '2,5',
             'show_info' => 'true',
             'show_clock' => 'true',
+            'restrict_to_enabled' => 'true',
             'schedule' => 'on',
             'active_from' => '07:00',
             'active_to' => '23:00',
@@ -54,6 +55,7 @@ final class ManagementSettingsTest extends TestCase {
             Configuration::SHOW_INFO => 'true',
             Configuration::SHOW_CLOCK => 'true',
             Configuration::ACTIVE_HOURS => '07:00-23:00',
+            Configuration::RESTRICT_TO_ENABLED => 'true',
         ], $settings->toConfiguration());
     }
 
@@ -150,6 +152,7 @@ final class ManagementSettingsTest extends TestCase {
             Configuration::SHOW_INFO => 'false',
             Configuration::SHOW_CLOCK => 'false',
             Configuration::ACTIVE_HOURS => '',
+            Configuration::RESTRICT_TO_ENABLED => 'false',
         ], $settings->toConfiguration());
     }
 
@@ -164,6 +167,7 @@ final class ManagementSettingsTest extends TestCase {
             'transition' => '99',
             'show_info' => 'maybe',
             'show_clock' => 'maybe',
+            'restrict_to_enabled' => 'maybe',
         ]));
 
         $this->assertTrue($settings->isValid());
@@ -177,6 +181,7 @@ final class ManagementSettingsTest extends TestCase {
         $this->assertSame('1', $configuration[Configuration::TRANSITION_SECONDS]);
         $this->assertSame('false', $configuration[Configuration::SHOW_INFO]);
         $this->assertSame('false', $configuration[Configuration::SHOW_CLOCK]);
+        $this->assertSame('false', $configuration[Configuration::RESTRICT_TO_ENABLED]);
     }
 
     public function testActiveHoursAreCanonicalized(): void {

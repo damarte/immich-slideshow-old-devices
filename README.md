@@ -229,6 +229,7 @@ To update, `git pull` in `/opt/immich-slideshow` and copy `public/` again, keepi
 | SHOW_INFO            | Show the photo date (dd/mm/yyyy) and the albums it belongs to in the bottom-left corner | false             | No       |
 | SHOW_CLOCK           | Show the time and date (dd/mm/yyyy) on the black sleep screen outside `ACTIVE_HOURS` | false             | No       |
 | ACTIVE_HOURS         | Show photos only between these hours (`HH:MM-HH:MM`, device clock). Outside them the screen stays black and nothing is loaded; the page reloads when the period starts. Ranges past midnight work (`18:00-02:00`). Empty means always on. Note: the backlight stays on, a web page can't turn the screen off | (empty)           | No       |
+| RESTRICT_TO_ENABLED  | Only allow clients to request sources enabled in `ALBUM_ID` through the `album_id` query parameter; other values return `403`. Also limits `info.php` to enabled albums. Not a substitute for protecting `/management.php` or `proxy.php`/`thumbnail.php` (see [Security notes](#security-notes)) | false             | No       |
 | MANAGEMENT_USER      | Optional HTTP Basic auth user for `/management.php`. Set together with `MANAGEMENT_PASSWORD` or leave both empty | (empty)           | No       |
 | MANAGEMENT_PASSWORD  | Optional HTTP Basic auth password for `/management.php`. A `password_hash()` value (for example `$2y$10$...`) or plain text; prefer a hash | (empty)           | No       |
 
@@ -267,6 +268,7 @@ The management page also includes:
 - **Reset to environment** to remove `config.json` and fall back to the environment/Compose configuration.
 - **Post/Redirect/Get** after saving or resetting, so refreshing the page does not submit the form again.
 - **Clock on sleep screen** setting to show the time and date outside `ACTIVE_HOURS`.
+- **Restrict clients to enabled sources** setting (`RESTRICT_TO_ENABLED`), so `album_id` can only select subsets of the enabled sources.
 
 Forms include a CSRF token and the page is sent with `Cache-Control: no-store`.
 
@@ -290,6 +292,7 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 - Immich requests use 5 s connect and 30 s total timeouts by default. Internal error details are logged instead of returned to the browser.
 - `config.json` is written atomically with mode `0600` so concurrent saves cannot corrupt it.
 - `proxy.php`, `thumbnail.php` and `info.php` emit an `ETag` and answer matching `If-None-Match` requests with `304 Not Modified`.
+- `RESTRICT_TO_ENABLED=true` limits `album_id` to the sources enabled in `ALBUM_ID` (subsets are allowed, anything else returns `403`) and filters the album names returned by `info.php`. It is useful on networks with old tablets, but it is not authentication: `proxy.php` and `thumbnail.php` still serve any asset whose ID is known, and anyone who can reach `/management.php` can change the enabled sources or turn the restriction off. Protect `/management.php` with `MANAGEMENT_USER`/`MANAGEMENT_PASSWORD` and/or your reverse proxy for a locked-down setup.
 
 ### Health checks and resilience
 
@@ -320,7 +323,7 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 }
 ```
 
-- `albums` lists every source of the request, in its order, and no other Immich albums. Favorites, tags and date ranges are listed too, with the source as `id` (e.g. `tag:Family`).
+- `albums` lists every source of the request, in its order, and no other Immich albums. Favorites, tags and date ranges are listed too, with the source as `id` (e.g. `tag:Family`). With `RESTRICT_TO_ENABLED=true`, only enabled sources can be requested, so the list contains only those.
 - `name` is the `id` when Immich does not tell the name.
 - `"error": true` means that the album could not be loaded just now, for example because Immich did not answer in time, or because the album was deleted or the API key can no longer read it (older Immich versions return an empty album in that case, which is not marked). The other albums are still returned with status `200`, so that the slideshow goes on with them. **A client that keeps photos offline must not take the missing photos of such an album for removed ones.** To remove an album for good, disable it on the server: then it is no longer listed.
 - If there are no photos at all, the response is `503`.
@@ -329,7 +332,7 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 
 You can override the environment variables using query parameters in the URL:
 
-- `album_id`: Override the ALBUM_ID (can be comma separated). Use the special value `favorites` to show your Immich favorites, e.g. `?album_id=favorites` or `?album_id=favorites,your_album_id`
+- `album_id`: Override the ALBUM_ID (can be comma separated). Use the special value `favorites` to show your Immich favorites, e.g. `?album_id=favorites` or `?album_id=favorites,your_album_id`. When `RESTRICT_TO_ENABLED=true`, only sources enabled in `ALBUM_ID` are accepted; any other value returns `403`
 - `duration`: Override the CAROUSEL_DURATION
 - `background`: Override the BACKGROUND_COLOR
 - `random`: Override the RANDOM_ORDER (use 'true' or 'false')

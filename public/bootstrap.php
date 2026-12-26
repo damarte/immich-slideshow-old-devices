@@ -24,6 +24,7 @@ require_once __DIR__ . '/CurlHttpClient.php';
 require_once __DIR__ . '/GdImageConverter.php';
 require_once __DIR__ . '/ImageProcessor.php';
 require_once __DIR__ . '/ImmichApi.php';
+require_once __DIR__ . '/SourceNotAllowedException.php';
 require_once __DIR__ . '/SlideshowOptions.php';
 require_once __DIR__ . '/SlideshowService.php';
 require_once __DIR__ . '/SlideshowView.php';

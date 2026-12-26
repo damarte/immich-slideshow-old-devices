@@ -144,6 +144,10 @@ $show_clock = SettingsSchema::boolean(
     $configuration->get(Configuration::SHOW_CLOCK),
     SettingsSchema::DEFAULT_SHOW_CLOCK
 );
+$restrict_to_enabled = SettingsSchema::boolean(
+    $configuration->get(Configuration::RESTRICT_TO_ENABLED),
+    SettingsSchema::DEFAULT_RESTRICT_TO_ENABLED
+);
 $active_hours = SettingsSchema::parseActiveHours($configuration->get(Configuration::ACTIVE_HOURS));
 $schedule_on = $active_hours !== null;
 $active_from = $active_hours['from'] ?? SettingsSchema::DEFAULT_ACTIVE_FROM;
@@ -318,6 +322,15 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
                     <select name="show_clock" id="show_clock">
                         <option value="true" <?= $show_clock ? 'selected' : '' ?>>On</option>
                         <option value="false" <?= !$show_clock ? 'selected' : '' ?>>Off</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex">
+                <div class="flex" style="flex:1; flex-direction: column;">
+                    <label for="restrict_to_enabled">Restrict clients to enabled sources</label>
+                    <select name="restrict_to_enabled" id="restrict_to_enabled">
+                        <option value="true" <?= $restrict_to_enabled ? 'selected' : '' ?>>On</option>
+                        <option value="false" <?= !$restrict_to_enabled ? 'selected' : '' ?>>Off</option>
                     </select>
                 </div>
             </div>

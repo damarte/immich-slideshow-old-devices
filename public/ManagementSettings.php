@@ -131,6 +131,10 @@ final class ManagementSettings {
                 SettingsSchema::DEFAULT_SHOW_CLOCK
             ),
             Configuration::ACTIVE_HOURS => $this->activeHours,
+            Configuration::RESTRICT_TO_ENABLED => SettingsSchema::booleanString(
+                $this->post['restrict_to_enabled'] ?? null,
+                SettingsSchema::DEFAULT_RESTRICT_TO_ENABLED
+            ),
         ];
     }
 }
