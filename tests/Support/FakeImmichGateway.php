@@ -7,7 +7,7 @@ namespace Tests\Support;
 use ImmichGateway;
 
 final class FakeImmichGateway implements ImmichGateway {
-    /** @var array<string, array<int, array{id: string, orientation: string}>> */
+    /** @var array<int|string, array<int, array{id: string, orientation: string}>> */
     private array $albums = [];
     /** @var array<int, array{id: string, orientation: string}> */
     private array $favorites = [];
@@ -15,17 +15,28 @@ final class FakeImmichGateway implements ImmichGateway {
     private array $dates = [];
     /** @var array<string, array<int, array{id: string, orientation: string}>> */
     private array $tags = [];
+    /** @var array<int|string, string> */
+    private array $names = [];
     /** @var array<string, \Throwable> */
     private array $failures = [];
     /** @var array<int, array{method: string, argument: mixed}> */
     public array $calls = [];
 
     /**
-     * @param array<string, array<int, array{id: string, orientation: string}>> $albums
+     * @param array<int|string, array<int, array{id: string, orientation: string}>> $albums
      * @return $this
      */
     public function withAlbums(array $albums): self {
         $this->albums = $albums;
+        return $this;
+    }
+
+    /**
+     * @param array<int|string, string> $names Album names by ID
+     * @return $this
+     */
+    public function withAlbumNames(array $names): self {
+        $this->names = $names;
         return $this;
     }
 
@@ -65,11 +76,25 @@ final class FakeImmichGateway implements ImmichGateway {
     }
 
     /**
+     * @return array<mixed>
+     */
+    public function getAlbums(): array {
+        $this->calls[] = ['method' => 'albums', 'argument' => null];
+        $this->throwIfFailing('albums');
+        $albums = [];
+        foreach ($this->names as $id => $name) {
+            $albums[] = ['id' => (string)$id, 'albumName' => $name];
+        }
+        return $albums;
+    }
+
+    /**
      * @return array<int, array{id: string, orientation: string}>
      */
     public function getAlbumAssets(string $album_id): array {
         $this->calls[] = ['method' => 'album', 'argument' => $album_id];
         $this->throwIfFailing('album');
+        $this->throwIfFailing('album:' . $album_id);
         return $this->albums[$album_id] ?? [];
     }
 

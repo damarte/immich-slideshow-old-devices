@@ -244,6 +244,9 @@ if ($method === 'POST' && $path === '/api/search/metadata') {
             $items = assetItems(['asset-land', 'asset-port', 'asset-archived', 'asset-trashed', 'asset-square']);
         } elseif ($albumId === 'album-2') {
             $items = assetItems(['asset-port', 'asset-extra']);
+        } elseif ($albumId === 'album-gone') {
+            // What current Immich answers for a deleted album, or one the API key may not read
+            respondJson(400, ['message' => 'Not found or no album.read access']);
         } elseif ($albumId === 'album-empty') {
             $items = [];
         } else {
