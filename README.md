@@ -138,6 +138,7 @@ The test suite uses PHPUnit:
 
 - **Unit tests** cover `Configuration` (including atomic saves and deleting overrides), `ImmichApi` (with a fake HTTP client and asset ID validation), shared defaults/validation (`SettingsSchema`), Immich connection diagnostics (`ImmichDiagnostics`), management flash messages and auth (`ManagementFlash`, `ManagementAuth`), image dimension limits and thumbnail pass-through, `CurlHttpClient` timeouts, source parsing (`SourceParser`), color parsing (`Color`), slideshow options/service/controller, `ActiveHours`, management form validation (`ManagementSettings`), image cropping/encoding (`ImageProcessor`), and the Nginx/Docker/entrypoint configuration guardrails.
 - **Integration tests** are a small end-to-end layer: they start the application with PHP's built-in server against a fake Immich API (`tests/fixtures/mock-immich.php`) and check the HTTP endpoints (`index.php`, `management.php`, `proxy.php`, `thumbnail.php`, `info.php`, `healthz.php`, `ready.php`): status codes, headers, sample rendering and error handling. Detailed parsing/validation cases live in the unit tests, so the full suite typically runs in under a second in the Docker test image.
+- **Native app contract tests** (`tests/Integration/NativeAppContractTest.php`) pin the HTTP contract used by the companion native app: `manifest.php` JSON with photo IDs, the same IDs in the slideshow page fallback, `proxy.php` returning JPEG or PNG images, and failures returning an error status instead of `200`.
 
 The slideshow page (`index.php`, `assets/main.js` and `assets/main.css`) is kept compatible with old browsers (ES5, iOS 9 / Android 4.4). The guardrail tests fail if inline JS or `main.js` starts using modern syntax/APIs or if `main.css` introduces unsupported layout features. Run them alone with:
 
@@ -327,6 +328,10 @@ http://localhost:8080/?random=true&duration=3
 ```bash
 docker compose up -d --build
 ```
+
+## Related projects
+
+- **[Photo Frame](https://github.com/dhruvb14/immich-slideshow-old-devices-native-app)** by [@dhruvb14](https://github.com/dhruvb14): native app for jailbroken iPads on iOS 9 and for Android 5 and later, using this server as its backend. Keeps photos on the device so the slideshow continues offline.
 
 ## License
 
