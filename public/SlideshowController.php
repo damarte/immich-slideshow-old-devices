@@ -48,7 +48,7 @@ class SlideshowController {
 
     /**
      * Returns the photo manifest used by the slideshow to refresh without a
-     * full page reload.
+     * full page reload, and by native apps to tell the albums apart.
      *
      * @param array<string, mixed> $query
      */
@@ -60,7 +60,7 @@ class SlideshowController {
         }
 
         try {
-            $photos = $this->resolveService()->getPhotos($options);
+            $manifest = $this->resolveService()->getManifest($options);
         } catch (SlideshowException $e) {
             ($this->logger)('Slideshow manifest error: ' . $e->getMessage());
             return $this->jsonUnavailable();
@@ -69,7 +69,7 @@ class SlideshowController {
             return $this->jsonUnavailable();
         }
 
-        return $this->jsonResponse(200, ['photos' => $photos]);
+        return $this->jsonResponse(200, $manifest);
     }
 
     private function resolveService(): SlideshowService {

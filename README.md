@@ -138,6 +138,7 @@ The test suite uses PHPUnit:
 
 - **Unit tests** cover `Configuration` (including atomic saves and deleting overrides), `ImmichApi` (with a fake HTTP client and asset ID validation), shared defaults/validation (`SettingsSchema`), Immich connection diagnostics (`ImmichDiagnostics`), management flash messages and auth (`ManagementFlash`, `ManagementAuth`), image dimension limits and thumbnail pass-through, `CurlHttpClient` timeouts, source parsing (`SourceParser`), color parsing (`Color`), slideshow options/service/controller, `ActiveHours`, management form validation (`ManagementSettings`), image cropping/encoding (`ImageProcessor`), and the Nginx/Docker/entrypoint configuration guardrails.
 - **Integration tests** are a small end-to-end layer: they start the application with PHP's built-in server against a fake Immich API (`tests/fixtures/mock-immich.php`) and check the HTTP endpoints (`index.php`, `management.php`, `proxy.php`, `thumbnail.php`, `info.php`, `healthz.php`, `ready.php`): status codes, headers, sample rendering and error handling. Detailed parsing/validation cases live in the unit tests, so the full suite typically runs in under a second in the Docker test image.
+- **Native app contract tests** (`tests/Integration/NativeAppContractTest.php`) pin the HTTP contract used by the companion native app: `manifest.php` JSON with photo IDs and the albums they are in, the mark on an album that could not be loaded, the same IDs in the slideshow page fallback, `proxy.php` returning JPEG or PNG images, and failures returning an error status instead of `200`.
 
 The slideshow page (`index.php`, `assets/main.js` and `assets/main.css`) is kept compatible with old browsers (ES5, iOS 9 / Android 4.4). The guardrail tests fail if inline JS or `main.js` starts using modern syntax/APIs or if `main.css` introduces unsupported layout features. Run them alone with:
 
@@ -301,6 +302,29 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 - When `SHOW_CLOCK=true`, the black sleep screen shows the local time and date (`dd/mm/yyyy`).
 - The Docker entrypoint supervises Nginx and PHP-FPM: if either process exits, the other is stopped and the container exits with a non-zero status so Docker can restart it.
 
+## Photo manifest
+
+`GET /manifest.php` returns the photos as JSON. It takes the same query parameters as the slideshow. The slideshow uses it to refresh; native apps use it to tell the albums apart, so that one server can feed several frames and each shows the albums picked on it:
+
+```json
+{
+  "photos": [
+    {"id": "photo-1", "orientation": "landscape", "albums": ["album-1"]},
+    {"id": "photo-2", "orientation": "portrait", "albums": ["album-1", "album-2"]}
+  ],
+  "albums": [
+    {"id": "album-1", "name": "Dogs"},
+    {"id": "album-2", "name": "Humans"},
+    {"id": "album-3", "name": "Holidays", "error": true}
+  ]
+}
+```
+
+- `albums` lists every source of the request, in its order, and no other Immich albums. Favorites, tags and date ranges are listed too, with the source as `id` (e.g. `tag:Family`).
+- `name` is the `id` when Immich does not tell the name.
+- `"error": true` means that the album could not be loaded just now, for example because Immich did not answer in time, or because the album was deleted or the API key can no longer read it (older Immich versions return an empty album in that case, which is not marked). The other albums are still returned with status `200`, so that the slideshow goes on with them. **A client that keeps photos offline must not take the missing photos of such an album for removed ones.** To remove an album for good, disable it on the server: then it is no longer listed.
+- If there are no photos at all, the response is `503`.
+
 ## Query Parameters
 
 You can override the environment variables using query parameters in the URL:
@@ -327,6 +351,10 @@ http://localhost:8080/?random=true&duration=3
 ```bash
 docker compose up -d --build
 ```
+
+## Related projects
+
+- **[Photo Frame](https://github.com/dhruvb14/immich-slideshow-old-devices-native-app)** by [@dhruvb14](https://github.com/dhruvb14): native app for jailbroken iPads on iOS 9 and for Android 5 and later, using this server as its backend. Keeps photos on the device so the slideshow continues offline.
 
 ## License
 

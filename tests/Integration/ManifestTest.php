@@ -18,9 +18,12 @@ final class ManifestTest extends IntegrationTestCase {
         $this->assertSame('no-store', $response->header('cache-control'));
         $this->assertSame([
             'photos' => [
-                ['id' => 'asset-land', 'orientation' => 'landscape'],
-                ['id' => 'asset-port', 'orientation' => 'portrait'],
-                ['id' => 'asset-square', 'orientation' => 'landscape'],
+                ['id' => 'asset-land', 'orientation' => 'landscape', 'albums' => ['album-1']],
+                ['id' => 'asset-port', 'orientation' => 'portrait', 'albums' => ['album-1']],
+                ['id' => 'asset-square', 'orientation' => 'landscape', 'albums' => ['album-1']],
+            ],
+            'albums' => [
+                ['id' => 'album-1', 'name' => 'Family'],
             ],
         ], $response->json());
     }
@@ -32,8 +35,8 @@ final class ManifestTest extends IntegrationTestCase {
 
         $response->assertStatus(200);
         $this->assertSame([
-            ['id' => 'asset-fav', 'orientation' => 'landscape'],
-            ['id' => 'asset-fav-port', 'orientation' => 'portrait'],
+            ['id' => 'asset-fav', 'orientation' => 'landscape', 'albums' => ['favorites']],
+            ['id' => 'asset-fav-port', 'orientation' => 'portrait', 'albums' => ['favorites']],
         ], $response->json()['photos'] ?? null);
     }
 
