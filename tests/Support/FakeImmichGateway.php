@@ -7,7 +7,7 @@ namespace Tests\Support;
 use ImmichGateway;
 
 final class FakeImmichGateway implements ImmichGateway {
-    /** @var array<string, array<int, array{id: string, orientation: string}>> */
+    /** @var array<int|string, array<int, array{id: string, orientation: string}>> */
     private array $albums = [];
     /** @var array<int, array{id: string, orientation: string}> */
     private array $favorites = [];
@@ -15,7 +15,7 @@ final class FakeImmichGateway implements ImmichGateway {
     private array $dates = [];
     /** @var array<string, array<int, array{id: string, orientation: string}>> */
     private array $tags = [];
-    /** @var array<string, string> */
+    /** @var array<int|string, string> */
     private array $names = [];
     /** @var array<string, \Throwable> */
     private array $failures = [];
@@ -23,7 +23,7 @@ final class FakeImmichGateway implements ImmichGateway {
     public array $calls = [];
 
     /**
-     * @param array<string, array<int, array{id: string, orientation: string}>> $albums
+     * @param array<int|string, array<int, array{id: string, orientation: string}>> $albums
      * @return $this
      */
     public function withAlbums(array $albums): self {
@@ -32,7 +32,7 @@ final class FakeImmichGateway implements ImmichGateway {
     }
 
     /**
-     * @param array<string, string> $names Album names by ID
+     * @param array<int|string, string> $names Album names by ID
      * @return $this
      */
     public function withAlbumNames(array $names): self {
@@ -83,7 +83,7 @@ final class FakeImmichGateway implements ImmichGateway {
         $this->throwIfFailing('albums');
         $albums = [];
         foreach ($this->names as $id => $name) {
-            $albums[] = ['id' => $id, 'albumName' => $name];
+            $albums[] = ['id' => (string)$id, 'albumName' => $name];
         }
         return $albums;
     }

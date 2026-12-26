@@ -169,6 +169,22 @@ final class SlideshowServiceTest extends TestCase {
         ], $service->getManifest($this->options('album-1,album-2')));
     }
 
+    /**
+     * PHP turns array keys such as "123" into integers.
+     */
+    public function testManifestNamesAlbumsWithANumericId(): void {
+        $gateway = (new FakeImmichGateway())
+            ->withAlbumNames(['123' => 'Dogs'])
+            ->withAlbums(['123' => [$this->photo('dog')]]);
+
+        $service = new SlideshowService($gateway, static function (string $message): void {});
+
+        $this->assertSame([
+            'photos' => [['id' => 'dog', 'orientation' => 'landscape', 'albums' => ['123']]],
+            'albums' => [['id' => '123', 'name' => 'Dogs']],
+        ], $service->getManifest($this->options('123')));
+    }
+
     public function testManifestNamesSourcesThatAreNoAlbums(): void {
         $gateway = (new FakeImmichGateway())
             ->withFavorites([$this->photo('fav')])

@@ -127,10 +127,11 @@ class SlideshowService {
      * @return array<string, string>
      */
     private function albumNames(array $ids): array {
+        // PHP turns array keys such as "123" into integers
+        $ids = array_map('strval', $ids);
         $names = [];
         $has_albums = false;
         foreach ($ids as $id) {
-            $id = (string)$id;
             try {
                 $source = SourceParser::parse($id);
             } catch (InvalidArgumentException $e) {
