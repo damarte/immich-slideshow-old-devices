@@ -311,6 +311,19 @@ final class ImmichApiTest extends TestCase {
         $this->assertSame(['assetId' => $uuid], $requests[1]['query']);
     }
 
+    public function testGetAssetInfoCanFilterAlbumsById(): void {
+        $uuid = '11111111-1111-1111-1111-111111111111';
+
+        $filtered = $this->api()->getAssetInfo($uuid, ['album-1']);
+        $this->assertSame(['Family'], $filtered['albums']);
+
+        $none = $this->api()->getAssetInfo($uuid, []);
+        $this->assertSame([], $none['albums']);
+
+        $numeric = $this->api()->getAssetInfo($uuid, ['123']);
+        $this->assertSame([], $numeric['albums']);
+    }
+
     public function testGetAssetInfoFallsBackToFileCreatedAtAndNoAlbums(): void {
         $info = $this->api()->getAssetInfo('22222222-2222-2222-2222-222222222222');
 

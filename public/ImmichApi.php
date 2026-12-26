@@ -283,20 +283,28 @@ class ImmichApi implements ImmichGateway {
      * Capture date and album names of one asset, for the photo info overlay
      *
      * @param string $asset_id Asset ID
+     * @param array<int, string>|null $allowed_album_ids When set, only albums in this list are named
      * @return array{date: string|null, albums: array<int, string>} ['date' => string|null, 'albums' => string[]]
      * @throws ImmichException If there's an error in the request
      * @throws InvalidArgumentException If the asset ID is invalid
      */
-    public function getAssetInfo(string $asset_id): array {
+    public function getAssetInfo(string $asset_id, ?array $allowed_album_ids = null): array {
         if (!AssetId::isValid($asset_id)) {
             throw new InvalidArgumentException('Invalid asset ID');
         }
         $encoded_id = AssetId::encode($asset_id);
         $asset = $this->getJson('/api/assets/' . $encoded_id);
         $albums = $this->getJson('/api/albums?assetId=' . rawurlencode($asset_id));
+        if ($allowed_album_ids !== null) {
+            $allowed_album_ids = array_map('strval', $allowed_album_ids);
+        }
 
         $names = [];
         foreach ($albums as $album) {
+            $album_id = isset($album['id']) ? (string)$album['id'] : '';
+            if ($allowed_album_ids !== null && !in_array($album_id, $allowed_album_ids, true)) {
+                continue;
+            }
             if (!empty($album['albumName'])) {
                 $names[] = $album['albumName'];
             }

@@ -19,7 +19,29 @@ try {
         $configuration->getString(Configuration::IMMICH_URL),
         $configuration->getString(Configuration::IMMICH_API_KEY)
     );
-    $info = $api->getAssetInfo($asset_id);
+
+    $allowed_album_ids = null;
+    if (SettingsSchema::boolean(
+        $configuration->get(Configuration::RESTRICT_TO_ENABLED),
+        SettingsSchema::DEFAULT_RESTRICT_TO_ENABLED
+    )) {
+        $allowed_album_ids = [];
+        $configured_sources = $configuration->get(Configuration::ALBUM_ID);
+        if (is_string($configured_sources)) {
+            foreach (SourceParser::splitList($configured_sources) as $source) {
+                try {
+                    $parsed = SourceParser::parse($source);
+                } catch (InvalidArgumentException $e) {
+                    continue;
+                }
+                if ($parsed['type'] === 'album') {
+                    $allowed_album_ids[] = $parsed['id'];
+                }
+            }
+        }
+    }
+
+    $info = $api->getAssetInfo($asset_id, $allowed_album_ids);
 
     // localDateTime is the capture time in the photo's own time zone
     $date = '';

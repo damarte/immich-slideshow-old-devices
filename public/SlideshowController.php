@@ -29,6 +29,8 @@ class SlideshowController {
     public function handle(array $query): Response {
         try {
             $options = SlideshowOptions::fromInput($query, $this->configuration);
+        } catch (SourceNotAllowedException $e) {
+            return new Response(403, ['Cache-Control' => 'no-store'], 'Error: ' . $e->getMessage());
         } catch (InvalidArgumentException $e) {
             return Response::text(400, 'Error: ' . $e->getMessage());
         }
@@ -55,6 +57,8 @@ class SlideshowController {
     public function manifest(array $query): Response {
         try {
             $options = SlideshowOptions::fromInput($query, $this->configuration);
+        } catch (SourceNotAllowedException $e) {
+            return $this->jsonResponse(403, ['error' => $e->getMessage()]);
         } catch (InvalidArgumentException $e) {
             return $this->jsonResponse(400, ['error' => $e->getMessage()]);
         }

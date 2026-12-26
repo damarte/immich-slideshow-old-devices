@@ -8,6 +8,7 @@ use Configuration;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use SlideshowOptions;
+use SourceNotAllowedException;
 
 final class SlideshowOptionsTest extends TestCase {
     private string $configFile;
@@ -38,6 +39,67 @@ final class SlideshowOptionsTest extends TestCase {
         $this->expectExceptionMessage("Missing required parameter 'album_id'");
 
         SlideshowOptions::fromInput([], $this->configuration());
+    }
+
+    public function testRestrictToEnabledAllowsOnlyEnabledSources(): void {
+        $configuration = $this->configuration([
+            Configuration::ALBUM_ID => 'album-1,album-2,favorites,tag:Family',
+            Configuration::RESTRICT_TO_ENABLED => 'true',
+        ]);
+
+        $subset = SlideshowOptions::fromInput(['album_id' => ' album-2 , favorites '], $configuration);
+        $this->assertSame('album-2,favorites', $subset->albumId);
+
+        $default = SlideshowOptions::fromInput([], $configuration);
+        $this->assertSame('album-1,album-2,favorites,tag:Family', $default->albumId);
+    }
+
+    public function testRestrictToEnabledRejectsSourcesThatAreNotEnabled(): void {
+        $configuration = $this->configuration([
+            Configuration::ALBUM_ID => 'album-1,tag:Family',
+            Configuration::RESTRICT_TO_ENABLED => 'true',
+        ]);
+
+        $disallowed = [
+            'album-2',
+            'favorites',
+            'tag:Other',
+            'since:2024-01-01',
+            'range:2024-01-01..2024-12-31',
+            'album-1,album-2',
+        ];
+        foreach ($disallowed as $albumId) {
+            try {
+                SlideshowOptions::fromInput(['album_id' => $albumId], $configuration);
+                $this->fail("Expected SourceNotAllowedException for $albumId");
+            } catch (SourceNotAllowedException $e) {
+                $this->assertStringContainsString('Source is not enabled', $e->getMessage());
+            }
+        }
+    }
+
+    public function testRestrictToEnabledUsesEffectiveConfiguration(): void {
+        $configuration = $this->configuration(
+            [
+                Configuration::ALBUM_ID => 'album-1',
+                Configuration::RESTRICT_TO_ENABLED => 'false',
+            ],
+            [
+                Configuration::ALBUM_ID => 'album-9',
+                Configuration::RESTRICT_TO_ENABLED => 'true',
+            ]
+        );
+
+        $options = SlideshowOptions::fromInput(['album_id' => 'favorites'], $configuration);
+
+        $this->assertSame('favorites', $options->albumId);
+    }
+
+    public function testNonStringAlbumIdIsRejected(): void {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Invalid 'album_id' parameter");
+
+        SlideshowOptions::fromInput(['album_id' => ['album-1']], $this->configuration());
     }
 
     public function testDefaultsWhenNothingIsConfigured(): void {

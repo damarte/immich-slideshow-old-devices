@@ -21,6 +21,7 @@ final class SettingsSchemaTest extends TestCase {
         $this->assertSame('1', $defaults[Configuration::TRANSITION_SECONDS]);
         $this->assertSame('false', $defaults[Configuration::SHOW_INFO]);
         $this->assertSame('false', $defaults[Configuration::SHOW_CLOCK]);
+        $this->assertSame('false', $defaults[Configuration::RESTRICT_TO_ENABLED]);
         $this->assertSame('', $defaults[Configuration::ACTIVE_HOURS]);
     }
 
