@@ -195,8 +195,11 @@ final class SlideshowControllerTest extends TestCase {
         $this->assertStringContainsString('application/json', $response->headers['Content-Type']);
         $this->assertSame([
             'photos' => [
-                ['id' => 'asset-1', 'orientation' => 'landscape'],
-                ['id' => 'asset-2', 'orientation' => 'portrait'],
+                ['id' => 'asset-1', 'orientation' => 'landscape', 'albums' => ['album-1']],
+                ['id' => 'asset-2', 'orientation' => 'portrait', 'albums' => ['album-1']],
+            ],
+            'albums' => [
+                ['id' => 'album-1', 'name' => 'album-1'],
             ],
         ], json_decode($response->body, true));
     }

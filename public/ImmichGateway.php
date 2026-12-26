@@ -5,6 +5,11 @@
  */
 interface ImmichGateway {
     /**
+     * @return array<mixed>
+     */
+    public function getAlbums(): array;
+
+    /**
      * @return array<int, array{id: string, orientation: string}>
      */
     public function getAlbumAssets(string $album_id): array;
