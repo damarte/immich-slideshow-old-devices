@@ -441,9 +441,12 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
         const style = window.getComputedStyle(temp).color;
         document.body.removeChild(temp);
 
-        const rgb = style.match(/\d+/g).map(Number);
-        return '#' + rgb.map(function (x) {
-            return x.toString(16).padStart(2, '0');
+        const match = style.match(/\d+/g);
+        if (!match || match.length < 3) {
+            return '#000000';
+        }
+        return '#' + match.slice(0, 3).map(function (x) {
+            return Number(x).toString(16).padStart(2, '0');
         }).join('');
     }
 

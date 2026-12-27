@@ -60,6 +60,17 @@ final class ManagementTest extends IntegrationTestCase {
         $this->assertStringContainsString('MANAGEMENT_USER and MANAGEMENT_PASSWORD', $response->body);
     }
 
+    public function testColorHelperHasSafeFallback(): void {
+        $app = $this->startApp();
+
+        $response = Http::get($app->url('/management.php'));
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('if (!match || match.length < 3)', $response->body);
+        $this->assertStringContainsString("return '#000000';", $response->body);
+        $this->assertStringNotContainsString('style.match(/\\d+/g).map(Number)', $response->body);
+    }
+
     public function testPageHasAlbumToolsDiagnosticsAndSlideshowLink(): void {
         $app = $this->startApp();
 
