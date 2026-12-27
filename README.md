@@ -94,6 +94,9 @@ To run the application in development mode:
 docker-compose up -d
 ```
 
+> [!NOTE]
+> The development Compose file bind-mounts `./public:/var/www/html`, which hides the ownership set in the Docker image. PHP-FPM runs as `www-data`, so saving settings from the management UI writes `config.json` into that mounted folder and needs it to be writable by `www-data`. If saving fails with `Unable to save configuration`, either make the folder writable (for example `sudo chown -R www-data:www-data public`) or use the production Compose file, which serves the files baked into the image. The container logs a warning at startup when this is the case.
+
 ### Production
 
 For production deployment:

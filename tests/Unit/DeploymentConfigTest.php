@@ -34,4 +34,13 @@ final class DeploymentConfigTest extends TestCase {
         $this->assertStringContainsString('WARNING: Management authentication is misconfigured', $entrypoint);
         $this->assertStringContainsString('>&2', $entrypoint);
     }
+
+    public function testEntrypointWarnsWhenWebRootIsNotWritableByWwwData(): void {
+        $entrypoint = (string)file_get_contents(dirname(__DIR__, 2) . '/entrypoint.sh');
+
+        $this->assertStringContainsString('su -s /bin/sh www-data -c', $entrypoint);
+        $this->assertStringContainsString('test -w /var/www/html', $entrypoint);
+        $this->assertStringContainsString('/var/www/html is not writable by www-data', $entrypoint);
+        $this->assertStringContainsString('see README', $entrypoint);
+    }
 }
