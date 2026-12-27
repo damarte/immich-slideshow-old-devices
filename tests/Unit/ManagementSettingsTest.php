@@ -21,6 +21,7 @@ final class ManagementSettingsTest extends TestCase {
             'random' => 'false',
             'crop' => 'true',
             'orientation' => 'landscape',
+            'image_quality' => 'fullsize',
             'background_color' => '#112233',
             'status_bar_style' => 'black',
             'transition' => '2,5',
@@ -49,6 +50,7 @@ final class ManagementSettingsTest extends TestCase {
             Configuration::RANDOM_ORDER => 'false',
             Configuration::CROP => 'true',
             Configuration::ORIENTATION => 'landscape',
+            Configuration::IMAGE_QUALITY => 'fullsize',
             Configuration::BACKGROUND_COLOR => '#112233',
             Configuration::STATUS_BAR_STYLE => 'black',
             Configuration::TRANSITION_SECONDS => '2.5',
@@ -146,6 +148,7 @@ final class ManagementSettingsTest extends TestCase {
             Configuration::RANDOM_ORDER => 'false',
             Configuration::CROP => 'true',
             Configuration::ORIENTATION => 'all',
+            Configuration::IMAGE_QUALITY => 'preview',
             Configuration::BACKGROUND_COLOR => '#000000',
             Configuration::STATUS_BAR_STYLE => 'black-translucent',
             Configuration::TRANSITION_SECONDS => '1',
@@ -162,6 +165,7 @@ final class ManagementSettingsTest extends TestCase {
             'random' => 'maybe',
             'crop' => 'maybe',
             'orientation' => 'diagonal',
+            'image_quality' => 'huge',
             'background_color' => 'not a color!',
             'status_bar_style' => 'pink',
             'transition' => '99',
@@ -176,6 +180,7 @@ final class ManagementSettingsTest extends TestCase {
         $this->assertSame('false', $configuration[Configuration::RANDOM_ORDER]);
         $this->assertSame('true', $configuration[Configuration::CROP]);
         $this->assertSame('all', $configuration[Configuration::ORIENTATION]);
+        $this->assertSame('preview', $configuration[Configuration::IMAGE_QUALITY]);
         $this->assertSame('#000000', $configuration[Configuration::BACKGROUND_COLOR]);
         $this->assertSame('black-translucent', $configuration[Configuration::STATUS_BAR_STYLE]);
         $this->assertSame('1', $configuration[Configuration::TRANSITION_SECONDS]);

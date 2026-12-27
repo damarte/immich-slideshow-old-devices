@@ -16,6 +16,7 @@ final class SettingsSchemaTest extends TestCase {
         $this->assertSame('false', $defaults[Configuration::RANDOM_ORDER]);
         $this->assertSame('true', $defaults[Configuration::CROP]);
         $this->assertSame('all', $defaults[Configuration::ORIENTATION]);
+        $this->assertSame('preview', $defaults[Configuration::IMAGE_QUALITY]);
         $this->assertSame('#000000', $defaults[Configuration::BACKGROUND_COLOR]);
         $this->assertSame('black-translucent', $defaults[Configuration::STATUS_BAR_STYLE]);
         $this->assertSame('1', $defaults[Configuration::TRANSITION_SECONDS]);
@@ -70,6 +71,15 @@ final class SettingsSchemaTest extends TestCase {
         }
         $this->assertFalse(SettingsSchema::isValidOrientation('diagonal'));
         $this->assertSame('all', SettingsSchema::orientation('diagonal'));
+
+        foreach (['preview', 'fullsize'] as $quality) {
+            $this->assertTrue(SettingsSchema::isValidImageQuality($quality));
+            $this->assertSame($quality, SettingsSchema::imageQuality($quality));
+        }
+        $this->assertFalse(SettingsSchema::isValidImageQuality('huge'));
+        $this->assertSame('preview', SettingsSchema::imageQuality('huge'));
+        $this->assertSame('preview', SettingsSchema::imageQuality(null));
+        $this->assertSame('preview', SettingsSchema::imageQuality(['fullsize']));
     }
 
     public function testBooleanNormalization(): void {

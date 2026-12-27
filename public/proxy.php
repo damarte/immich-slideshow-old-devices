@@ -38,10 +38,7 @@ if (!AssetId::isValid($asset_id)) {
 try {
     // Get asset from Immich API. Default to 'preview' (already resized by the
     // Immich server): decoding a full size photo can exceed PHP's memory limit.
-    $image_quality = $configuration->get(Configuration::IMAGE_QUALITY);
-    if (!in_array($image_quality, ['preview', 'fullsize'], true)) {
-        $image_quality = 'preview';
-    }
+    $image_quality = SettingsSchema::imageQuality($configuration->get(Configuration::IMAGE_QUALITY));
 
     $api = new ImmichApi($immich_url, $immich_api_key);
     [$content_type, $image_data] = $api->getAsset($asset_id, $image_quality);

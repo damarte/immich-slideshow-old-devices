@@ -132,6 +132,7 @@ $random = SettingsSchema::booleanString(
 );
 $crop = SettingsSchema::booleanString($configuration->get(Configuration::CROP), SettingsSchema::DEFAULT_CROP);
 $orientation = SettingsSchema::orientation($configuration->get(Configuration::ORIENTATION));
+$image_quality = SettingsSchema::imageQuality($configuration->get(Configuration::IMAGE_QUALITY));
 $background_color = SettingsSchema::background($configuration->get(Configuration::BACKGROUND_COLOR));
 $status_bar_style = SettingsSchema::statusBar($configuration->get(Configuration::STATUS_BAR_STYLE));
 $extra_sources = implode(', ', array_filter(array_map('trim', $album_ids), [SourceParser::class, 'isExtraSource']));
@@ -288,6 +289,15 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
                         <option value="all" <?= ($orientation) === 'all' ? 'selected' : '' ?>>All</option>
                         <option value="landscape" <?= ($orientation) === 'landscape' ? 'selected' : '' ?>>Landscape</option>
                         <option value="portrait" <?= ($orientation) === 'portrait' ? 'selected' : '' ?>>Portrait</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex">
+                <div class="flex" style="flex:1; flex-direction: column;">
+                    <label for="image_quality">Image quality</label>
+                    <select name="image_quality" id="image_quality">
+                        <option value="preview" <?= ($image_quality) === 'preview' ? 'selected' : '' ?>>Preview (recommended)</option>
+                        <option value="fullsize" <?= ($image_quality) === 'fullsize' ? 'selected' : '' ?>>Full size</option>
                     </select>
                 </div>
             </div>

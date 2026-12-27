@@ -41,6 +41,7 @@ final class ManagementTest extends IntegrationTestCase {
         $this->assertMatchesRegularExpression('/<select name="random" id="random">.*?<option value="false"[^>]*selected/s', $response->body);
         $this->assertMatchesRegularExpression('/<select name="crop" id="crop">.*?<option value="true"[^>]*selected/s', $response->body);
         $this->assertMatchesRegularExpression('/<select name="orientation" id="orientation">.*?<option value="all"[^>]*selected/s', $response->body);
+        $this->assertMatchesRegularExpression('/<select name="image_quality" id="image_quality">.*?<option value="preview"[^>]*selected/s', $response->body);
         $this->assertMatchesRegularExpression('/<select name="status_bar_style" id="status_bar_style">.*?<option value="black-translucent"[^>]*selected/s', $response->body);
         $this->assertMatchesRegularExpression('/<select name="show_clock" id="show_clock">.*?<option value="false"[^>]*selected/s', $response->body);
         $this->assertMatchesRegularExpression('/<select name="restrict_to_enabled" id="restrict_to_enabled">.*?<option value="false"[^>]*selected/s', $response->body);
@@ -100,6 +101,7 @@ final class ManagementTest extends IntegrationTestCase {
             'random' => 'false',
             'crop' => 'false',
             'orientation' => 'portrait',
+            'image_quality' => 'fullsize',
             'background_color' => '#112233',
             'status_bar_style' => 'black',
             'transition' => '2,5',
@@ -126,6 +128,7 @@ final class ManagementTest extends IntegrationTestCase {
             'RANDOM_ORDER' => 'false',
             'CROP_TO_SCREEN' => 'false',
             'IMAGES_ORIENTATION' => 'portrait',
+            'IMAGE_QUALITY' => 'fullsize',
             'BACKGROUND_COLOR' => '#112233',
             'STATUS_BAR_STYLE' => 'black',
             'TRANSITION_SECONDS' => '2.5',

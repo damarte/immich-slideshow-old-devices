@@ -11,6 +11,7 @@ final class SettingsSchema {
     public const DEFAULT_RANDOM_ORDER = false;
     public const DEFAULT_CROP = true;
     public const DEFAULT_ORIENTATION = 'all';
+    public const DEFAULT_IMAGE_QUALITY = 'preview';
     public const DEFAULT_BACKGROUND = '#000000';
     public const DEFAULT_STATUS_BAR = 'black-translucent';
     public const DEFAULT_TRANSITION = 1.0;
@@ -24,6 +25,8 @@ final class SettingsSchema {
     private const STATUS_BAR_STYLES = ['black-translucent', 'black', 'default'];
     /** @var string[] */
     private const ORIENTATIONS = ['all', 'landscape', 'portrait'];
+    /** @var string[] */
+    private const IMAGE_QUALITIES = ['preview', 'fullsize'];
 
     /**
      * Default values keyed by Configuration constant, as stored in config.json.
@@ -36,6 +39,7 @@ final class SettingsSchema {
             Configuration::RANDOM_ORDER => self::booleanString(self::DEFAULT_RANDOM_ORDER, false),
             Configuration::CROP => self::booleanString(self::DEFAULT_CROP, false),
             Configuration::ORIENTATION => self::DEFAULT_ORIENTATION,
+            Configuration::IMAGE_QUALITY => self::DEFAULT_IMAGE_QUALITY,
             Configuration::BACKGROUND_COLOR => self::DEFAULT_BACKGROUND,
             Configuration::STATUS_BAR_STYLE => self::DEFAULT_STATUS_BAR,
             Configuration::TRANSITION_SECONDS => (string)self::DEFAULT_TRANSITION,
@@ -101,6 +105,14 @@ final class SettingsSchema {
 
     public static function orientation(mixed $value): string {
         return self::isValidOrientation($value) ? (string)$value : self::DEFAULT_ORIENTATION;
+    }
+
+    public static function isValidImageQuality(mixed $value): bool {
+        return is_string($value) && in_array($value, self::IMAGE_QUALITIES, true);
+    }
+
+    public static function imageQuality(mixed $value): string {
+        return self::isValidImageQuality($value) ? (string)$value : self::DEFAULT_IMAGE_QUALITY;
     }
 
     public static function boolean(mixed $value, bool $default): bool {
