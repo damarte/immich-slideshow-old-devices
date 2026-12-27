@@ -40,9 +40,6 @@ try {
     // Immich server): decoding a full size photo can exceed PHP's memory limit.
     $image_quality = SettingsSchema::imageQuality($configuration->get(Configuration::IMAGE_QUALITY));
 
-    $api = new ImmichApi($immich_url, $immich_api_key);
-    [$content_type, $image_data] = $api->getAsset($asset_id, $image_quality);
-
     // Get cropping configuration
     $crop_to_screen = $configuration->get(Configuration::CROP) !== 'false'; // Default to true
 
@@ -52,16 +49,42 @@ try {
         ? $_GET['background']
         : ($configuration->get(Configuration::BACKGROUND_COLOR) ?? '#000000');
 
-    $processor = new ImageProcessor();
-    [$content_type, $body] = $processor->render(
-        $image_data,
-        (string)$content_type,
-        $screen_width,
-        $screen_height,
-        $crop_to_screen,
-        (string)$background,
-        85
-    );
+    $cache = ImageCache::fromConfiguration($configuration);
+    $cached = null;
+    $cache_key = '';
+    if ($cache !== null) {
+        $cache_key = ImageCache::key(
+            $asset_id,
+            $screen_width,
+            $screen_height,
+            $crop_to_screen,
+            (string)$background,
+            $image_quality
+        );
+        $cached = $cache->get($cache_key);
+    }
+
+    if ($cached !== null) {
+        [$content_type, $body] = $cached;
+    } else {
+        $api = new ImmichApi($immich_url, $immich_api_key);
+        [$content_type, $image_data] = $api->getAsset($asset_id, $image_quality);
+
+        $processor = new ImageProcessor();
+        [$content_type, $body] = $processor->render(
+            $image_data,
+            (string)$content_type,
+            $screen_width,
+            $screen_height,
+            $crop_to_screen,
+            (string)$background,
+            85
+        );
+
+        if ($cache !== null) {
+            $cache->put($cache_key, $content_type, $body);
+        }
+    }
 
     // Send headers. Cache headers only now, once the image is ready: errors
     // must never be cacheable.

@@ -228,6 +228,9 @@ To update, `git pull` in `/opt/immich-slideshow` and copy `public/` again, keepi
 | IMAGES_ORIENTATION   | Orientation of the images (landscape/portrait/all)   | all               | No       |
 | CROP_TO_SCREEN       | Crop images to fill the screen (true) or fit (false) | true              | No       |
 | IMAGE_QUALITY        | Image size requested from Immich (preview/fullsize), also configurable from the Management UI. `preview` is server-side resized and recommended; `fullsize` needs much more memory for large photos | preview           | No       |
+| IMAGE_CACHE_DIR      | Directory for the optional server-side cache of processed images; empty disables it. Must be writable by the web server user and outside the web root | (empty)           | No       |
+| IMAGE_CACHE_TTL      | Seconds a cached processed image stays valid         | 86400             | No       |
+| IMAGE_CACHE_MAX_MB   | Approximate size limit of the image cache in MB; `0` means no limit | 256               | No       |
 | TRANSITION_SECONDS   | Length of the crossfade between photos, in seconds (0.2 to 10). Keep it shorter than CAROUSEL_DURATION | 1                 | No       |
 | SHOW_INFO            | Show the photo date (dd/mm/yyyy) and the albums it belongs to in the bottom-left corner | false             | No       |
 | SHOW_CLOCK           | Show the time and date (dd/mm/yyyy) on the black sleep screen outside `ACTIVE_HOURS` | false             | No       |
@@ -295,6 +298,7 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 - Immich requests use 5 s connect and 30 s total timeouts by default. Internal error details are logged instead of returned to the browser.
 - `config.json` is written atomically with mode `0600` so concurrent saves cannot corrupt it.
 - `proxy.php`, `thumbnail.php` and `info.php` emit an `ETag` and answer matching `If-None-Match` requests with `304 Not Modified`.
+- When `IMAGE_CACHE_DIR` is set, `proxy.php` stores processed images on disk keyed by asset, clamped size, crop, background and quality, and serves repeated requests without calling Immich or GD again. Writes are atomic, expired entries are removed and the oldest entries are pruned to stay within `IMAGE_CACHE_MAX_MB` (checked at most once per hour). Cache failures are ignored and fall back to normal rendering. Use a directory outside the web root that is writable by the web server user (for example `/tmp/immich-slideshow-cache` in Docker, which is ephemeral, or a mounted directory for persistence).
 - `RESTRICT_TO_ENABLED=true` limits `album_id` to the sources enabled in `ALBUM_ID` (subsets are allowed, anything else returns `403`) and filters the album names returned by `info.php`. It is useful on networks with old tablets, but it is not authentication: `proxy.php` and `thumbnail.php` still serve any asset whose ID is known, and anyone who can reach `/management.php` can change the enabled sources or turn the restriction off. Protect `/management.php` with `MANAGEMENT_USER`/`MANAGEMENT_PASSWORD` and/or your reverse proxy for a locked-down setup.
 
 ### Health checks and resilience

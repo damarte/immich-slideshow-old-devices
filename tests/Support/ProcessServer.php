@@ -90,7 +90,8 @@ class ProcessServer {
         // Do not leak application settings from the host into the test servers.
         foreach ([
             'IMMICH_URL', 'IMMICH_API_KEY', 'ALBUM_ID', 'CAROUSEL_DURATION',
-            'RANDOM_ORDER', 'CROP_TO_SCREEN', 'IMAGE_QUALITY', 'IMAGES_ORIENTATION',
+            'RANDOM_ORDER', 'CROP_TO_SCREEN', 'IMAGE_QUALITY', 'IMAGE_CACHE_DIR',
+            'IMAGE_CACHE_TTL', 'IMAGE_CACHE_MAX_MB', 'IMAGES_ORIENTATION',
             'BACKGROUND_COLOR', 'CSS_BACKGROUND_COLOR', 'STATUS_BAR_STYLE',
             'TRANSITION_SECONDS', 'SHOW_INFO', 'ACTIVE_HOURS', 'MOCK_LOG_FILE',
             'MANAGEMENT_USER', 'MANAGEMENT_PASSWORD',
