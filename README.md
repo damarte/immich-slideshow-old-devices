@@ -250,7 +250,7 @@ To update, `git pull` in `/opt/immich-slideshow` and copy `public/` again, keepi
 
 Example: `ALBUM_ID=tag:Family,since:2025-06-01,your_album_id`
 
-Date and tag sources only return images (no videos) and leave out archived and hidden photos. Tag names containing commas are not supported. If your API key has restricted permissions, tag sources need `tag.read`.
+All sources return only images (no videos). Date and tag sources also leave out archived and hidden photos. Tag names containing commas are not supported. If your API key has restricted permissions, tag sources need `tag.read`.
 
 ## Management UI
 

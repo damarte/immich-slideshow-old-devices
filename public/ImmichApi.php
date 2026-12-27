@@ -179,6 +179,7 @@ class ImmichApi implements ImmichGateway {
         do {
             $url = "{$this->immich_url}/api/search/metadata";
             $body = json_encode($filters + [
+                'type' => 'IMAGE',
                 'size' => $size,
                 'page' => $page,
             ]);
