@@ -17,6 +17,9 @@ services:
       - IMAGES_ORIENTATION=${IMAGES_ORIENTATION:-all}
       - CROP_TO_SCREEN=${CROP_TO_SCREEN:-true}
       - IMAGE_QUALITY=${IMAGE_QUALITY:-preview} # preview (recommended) / fullsize
+      - IMAGE_CACHE_DIR=${IMAGE_CACHE_DIR:-} # optional processed image cache directory
+      - IMAGE_CACHE_TTL=${IMAGE_CACHE_TTL:-86400}
+      - IMAGE_CACHE_MAX_MB=${IMAGE_CACHE_MAX_MB:-256}
       - TRANSITION_SECONDS=${TRANSITION_SECONDS:-1}
       - SHOW_INFO=${SHOW_INFO:-false}
       - SHOW_CLOCK=${SHOW_CLOCK:-false}

@@ -73,11 +73,14 @@ function allAssets(): array {
         'asset-paged-2' => [1200, 800, false, false],
         'asset-paged-3' => [1200, 800, false, false],
         'asset-webp' => [800, 600, false, false],
+        'asset-video' => [1280, 720, false, false, 'VIDEO'],
     ];
     $assets = [];
     foreach ($base as $id => [$width, $height, $archived, $trashed]) {
+        $type = $base[$id][4] ?? 'IMAGE';
         $assets[$id] = [
             'id' => $id,
+            'type' => $type,
             'width' => $width,
             'height' => $height,
             'isArchived' => $archived,
@@ -241,7 +244,7 @@ if ($method === 'POST' && $path === '/api/search/metadata') {
                 $nextPage = null;
             }
         } elseif ($albumId === 'album-1') {
-            $items = assetItems(['asset-land', 'asset-port', 'asset-archived', 'asset-trashed', 'asset-square']);
+            $items = assetItems(['asset-land', 'asset-port', 'asset-archived', 'asset-trashed', 'asset-square', 'asset-video']);
         } elseif ($albumId === 'album-2') {
             $items = assetItems(['asset-port', 'asset-extra']);
         } elseif ($albumId === 'album-gone') {
@@ -253,7 +256,7 @@ if ($method === 'POST' && $path === '/api/search/metadata') {
             $items = [];
         }
     } elseif (!empty($payload['isFavorite'])) {
-        $items = assetItems(['asset-fav', 'asset-fav-archived', 'asset-fav-port']);
+        $items = assetItems(['asset-fav', 'asset-fav-archived', 'asset-fav-port', 'asset-video']);
     } elseif (!empty($payload['tagIds'])) {
         $tagId = (string)$payload['tagIds'][0];
         if ($tagId === 'tag-uuid-1') {
@@ -267,6 +270,13 @@ if ($method === 'POST' && $path === '/api/search/metadata') {
         }
     } elseif (array_key_exists('takenAfter', $payload) || array_key_exists('takenBefore', $payload)) {
         $items = assetItems(['asset-date-1']);
+    }
+
+    if (($payload['type'] ?? null) === 'IMAGE') {
+        $items = array_values(array_filter(
+            $items,
+            static fn(array $item): bool => ($item['type'] ?? 'IMAGE') === 'IMAGE'
+        ));
     }
 
     respondJson(200, [

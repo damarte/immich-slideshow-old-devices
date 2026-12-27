@@ -122,8 +122,8 @@ final class ImmichApiHttpTest extends TestCase {
         $this->assertSame('http://immich.test/api/search/metadata', $http->requests[0]['url']);
         $firstBody = json_decode((string)$http->requests[0]['body'], true);
         $secondBody = json_decode((string)$http->requests[1]['body'], true);
-        $this->assertSame(['albumIds' => ['album-1'], 'size' => 1000, 'page' => 1], $firstBody);
-        $this->assertSame(['albumIds' => ['album-1'], 'size' => 1000, 'page' => 2], $secondBody);
+        $this->assertSame(['albumIds' => ['album-1'], 'type' => 'IMAGE', 'size' => 1000, 'page' => 1], $firstBody);
+        $this->assertSame(['albumIds' => ['album-1'], 'type' => 'IMAGE', 'size' => 1000, 'page' => 2], $secondBody);
     }
 
     public function testGetAssetsByDateBuildsInclusiveRangeFilters(): void {

@@ -111,7 +111,7 @@ final class ImmichApiTest extends TestCase {
         $this->assertCount(1, $requests);
         $this->assertSame('/api/search/metadata', $requests[0]['path']);
         $body = json_decode($requests[0]['body'], true);
-        $this->assertSame(['albumIds' => ['album-1'], 'size' => 1000, 'page' => 1], $body);
+        $this->assertSame(['albumIds' => ['album-1'], 'type' => 'IMAGE', 'size' => 1000, 'page' => 1], $body);
     }
 
     public function testSearchAssetsPaginatesUntilNextPageIsNull(): void {
@@ -145,6 +145,7 @@ final class ImmichApiTest extends TestCase {
         $this->assertCount(1, $requests);
         $body = json_decode($requests[0]['body'], true);
         $this->assertTrue($body['isFavorite']);
+        $this->assertSame('IMAGE', $body['type']);
         $this->assertSame(1000, $body['size']);
         $this->assertSame(1, $body['page']);
     }
@@ -157,6 +158,7 @@ final class ImmichApiTest extends TestCase {
         $this->assertCount(1, $requests);
         $body = json_decode($requests[0]['body'], true);
         $this->assertTrue($body['isFavorite']);
+        $this->assertSame('IMAGE', $body['type']);
         $this->assertSame(1, $body['size']);
         $this->assertSame(1, $body['page']);
     }
