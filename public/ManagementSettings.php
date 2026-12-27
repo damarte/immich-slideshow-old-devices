@@ -119,6 +119,7 @@ final class ManagementSettings {
                 SettingsSchema::DEFAULT_CROP
             ),
             Configuration::ORIENTATION => SettingsSchema::orientation($this->post['orientation'] ?? null),
+            Configuration::IMAGE_QUALITY => SettingsSchema::imageQuality($this->post['image_quality'] ?? null),
             Configuration::BACKGROUND_COLOR => SettingsSchema::background($this->post['background_color'] ?? null),
             Configuration::STATUS_BAR_STYLE => SettingsSchema::statusBar($this->post['status_bar_style'] ?? null),
             Configuration::TRANSITION_SECONDS => (string)$this->transition,

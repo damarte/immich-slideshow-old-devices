@@ -7,6 +7,11 @@ elif [ -z "${MANAGEMENT_USER:-}" ] || [ -z "${MANAGEMENT_PASSWORD:-}" ]; then
     echo "WARNING: Management authentication is misconfigured: set both MANAGEMENT_USER and MANAGEMENT_PASSWORD." >&2
 fi
 
+if [ "$(id -u)" = "0" ] && command -v su >/dev/null 2>&1 \
+    && ! su -s /bin/sh www-data -c 'test -w /var/www/html' >/dev/null 2>&1; then
+    echo "WARNING: /var/www/html is not writable by www-data; saving settings from the management UI will fail. With the development docker-compose bind mount, make ./public writable by www-data (see README) or use docker-compose.prod.yml." >&2
+fi
+
 nginx -g 'daemon off;' &
 nginx_pid=$!
 
