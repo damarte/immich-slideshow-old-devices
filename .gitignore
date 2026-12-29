@@ -1,5 +1,6 @@
 .env
 public/config.json
+public/.hidden-photos.json
 vendor/
 .test-image.stamp
 .phpunit.cache/

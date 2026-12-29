@@ -158,7 +158,7 @@ body {
     position: fixed;
     left: 3%;
     bottom: 4%;
-    max-width: 70%;
+    max-width: 60%;
     z-index: 900;
     pointer-events: none;
     color: #fff;
@@ -170,6 +170,46 @@ body {
 .photo-info span { display: block; }
 #photo-date { font-size: 26px; font-weight: 300; }
 #photo-albums { font-size: 15px; margin-top: 4px; opacity: 0.85; }
+
+/* On-screen buttons, enabled with SHOW_CONTROLS=true: arrows on the sides, eye in the corner.
+   Hidden until the screen is tapped. */
+.controls { display: none; }
+.controls.visible { display: block; }
+.controls button {
+    position: fixed;
+    z-index: 1100;
+    width: 60px;
+    height: 60px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    opacity: 0.7;
+    cursor: pointer;
+    -webkit-appearance: none;
+    -webkit-tap-highlight-color: rgba(255, 255, 255, 0.3);
+}
+#btn-prev { left: 2%; top: 50%; margin-top: -30px; }
+#btn-next { right: 2%; top: 50%; margin-top: -30px; }
+#btn-hide { right: 2%; bottom: 2%; }
+.controls button:active { opacity: 1; }
+.controls svg {
+    display: block;
+    margin: 0 auto;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+.controls span { display: none; font-size: 18px; font-weight: bold; }
+.controls button.armed { background: #d32f2f; opacity: 1; }
+.controls button.armed svg { display: none; }
+.controls button.armed span { display: inline; }
+.controls button.failed { background: #ff9800; opacity: 1; }
 
 /* Full black screen outside ACTIVE_HOURS */
 .sleep-screen {

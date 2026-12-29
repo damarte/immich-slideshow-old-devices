@@ -23,6 +23,7 @@ services:
       - TRANSITION_SECONDS=${TRANSITION_SECONDS:-1}
       - SHOW_INFO=${SHOW_INFO:-false}
       - SHOW_CLOCK=${SHOW_CLOCK:-false}
+      - SHOW_CONTROLS=${SHOW_CONTROLS:-false}
       - ACTIVE_HOURS=${ACTIVE_HOURS:-} # e.g. 07:00-23:00, empty = always on
       - RESTRICT_TO_ENABLED=${RESTRICT_TO_ENABLED:-false} # only allow enabled sources via album_id
       - MANAGEMENT_USER=${MANAGEMENT_USER:-} # optional Basic auth for /management.php

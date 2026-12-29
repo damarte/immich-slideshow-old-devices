@@ -27,6 +27,7 @@ final class ManagementSettingsTest extends TestCase {
             'transition' => '2,5',
             'show_info' => 'true',
             'show_clock' => 'true',
+            'show_controls' => 'true',
             'restrict_to_enabled' => 'true',
             'schedule' => 'on',
             'active_from' => '07:00',
@@ -56,6 +57,7 @@ final class ManagementSettingsTest extends TestCase {
             Configuration::TRANSITION_SECONDS => '2.5',
             Configuration::SHOW_INFO => 'true',
             Configuration::SHOW_CLOCK => 'true',
+            Configuration::SHOW_CONTROLS => 'true',
             Configuration::ACTIVE_HOURS => '07:00-23:00',
             Configuration::RESTRICT_TO_ENABLED => 'true',
         ], $settings->toConfiguration());
@@ -154,6 +156,7 @@ final class ManagementSettingsTest extends TestCase {
             Configuration::TRANSITION_SECONDS => '1',
             Configuration::SHOW_INFO => 'false',
             Configuration::SHOW_CLOCK => 'false',
+            Configuration::SHOW_CONTROLS => 'false',
             Configuration::ACTIVE_HOURS => '',
             Configuration::RESTRICT_TO_ENABLED => 'false',
         ], $settings->toConfiguration());

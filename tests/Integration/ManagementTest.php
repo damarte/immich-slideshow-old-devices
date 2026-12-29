@@ -118,6 +118,7 @@ final class ManagementTest extends IntegrationTestCase {
             'transition' => '2,5',
             'show_info' => 'true',
             'show_clock' => 'true',
+            'show_controls' => 'true',
             'restrict_to_enabled' => 'true',
             'schedule' => 'on',
             'active_from' => '07:00',
@@ -145,6 +146,7 @@ final class ManagementTest extends IntegrationTestCase {
             'TRANSITION_SECONDS' => '2.5',
             'SHOW_INFO' => 'true',
             'SHOW_CLOCK' => 'true',
+            'SHOW_CONTROLS' => 'true',
             'ACTIVE_HOURS' => '07:00-23:00',
             'RESTRICT_TO_ENABLED' => 'true',
         ], $app->readConfig());

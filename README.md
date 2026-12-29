@@ -80,6 +80,7 @@ IMAGE_QUALITY=preview
 TRANSITION_SECONDS=1
 SHOW_INFO=false
 SHOW_CLOCK=false
+SHOW_CONTROLS=false
 MANAGEMENT_USER=
 MANAGEMENT_PASSWORD=
 ```
@@ -212,7 +213,7 @@ systemctl enable php8.4-fpm nginx
 
 The slideshow is served on port 80 (`http://your-host/`). Replace `8.4` with your PHP version in the paths above (`ls /run/php/`).
 
-To update, `git pull` in `/opt/immich-slideshow` and copy `public/` again, keeping `/var/www/html/config.json` if you use the management UI.
+To update, `git pull` in `/opt/immich-slideshow` and copy `public/` again, keeping `/var/www/html/config.json` if you use the management UI and `/var/www/html/.hidden-photos.json` if you hid photos.
 
 ## Environment Variables
 
@@ -234,6 +235,7 @@ To update, `git pull` in `/opt/immich-slideshow` and copy `public/` again, keepi
 | TRANSITION_SECONDS   | Length of the crossfade between photos, in seconds (0.2 to 10). Keep it shorter than CAROUSEL_DURATION | 1                 | No       |
 | SHOW_INFO            | Show the photo date (dd/mm/yyyy) and the albums it belongs to in the bottom-left corner | false             | No       |
 | SHOW_CLOCK           | Show the time and date (dd/mm/yyyy) on the black sleep screen outside `ACTIVE_HOURS` | false             | No       |
+| SHOW_CONTROLS        | Show buttons on the slideshow to go back, go forward and hide the current photo (see [On-screen buttons](#on-screen-buttons)) | false             | No       |
 | ACTIVE_HOURS         | Show photos only between these hours (`HH:MM-HH:MM`, device clock). Outside them the screen stays black and nothing is loaded; the page reloads when the period starts. Ranges past midnight work (`18:00-02:00`). Empty means always on. Note: the backlight stays on, a web page can't turn the screen off | (empty)           | No       |
 | RESTRICT_TO_ENABLED  | Only allow clients to request sources enabled in `ALBUM_ID` through the `album_id` query parameter; other values return `403`. Also limits `info.php` to enabled albums. Not a substitute for protecting `/management.php` or `proxy.php`/`thumbnail.php` (see [Security notes](#security-notes)) | false             | No       |
 | MANAGEMENT_USER      | Optional HTTP Basic auth user for `/management.php`. Set together with `MANAGEMENT_PASSWORD` or leave both empty | (empty)           | No       |
@@ -274,6 +276,7 @@ The management page also includes:
 - **Reset to environment** to remove `config.json` and fall back to the environment/Compose configuration.
 - **Post/Redirect/Get** after saving or resetting, so refreshing the page does not submit the form again.
 - **Clock on sleep screen** setting to show the time and date outside `ACTIVE_HOURS`.
+- **On-screen buttons** setting, and the list of **hidden photos** to show them again.
 - **Restrict clients to enabled sources** setting (`RESTRICT_TO_ENABLED`), so `album_id` can only select subsets of the enabled sources.
 
 Forms include a CSRF token and the page is sent with `Cache-Control: no-store`.
@@ -311,6 +314,16 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 - At the end of a photo cycle the slideshow refreshes its photos through `GET /manifest.php` using ES5 `XMLHttpRequest`, avoiding a full page reload; it falls back to a reload if the manifest request fails.
 - When `SHOW_CLOCK=true`, the black sleep screen shows the local time and date (`dd/mm/yyyy`).
 - The Docker entrypoint supervises Nginx and PHP-FPM: if either process exits, the other is stopped and the container exits with a non-zero status so Docker can restart it.
+
+## On-screen buttons
+
+With `SHOW_CONTROLS=true`, tapping the slideshow shows arrows on the left and right sides to go back and forward, and an eye in the bottom-right corner to hide the current photo. They disappear after 5 seconds without use. While they are visible, tapping the photo pauses or resumes the slideshow.
+
+- Hiding asks for confirmation: the first tap turns the button red (`OK?`), the second one within 4 seconds hides the photo.
+- Hidden photos are only left out of the slideshow (on every device) and `manifest.php`. Nothing is changed or deleted in Immich.
+- To show them again, open **Hidden photos** on the management page.
+- The IDs are stored in `.hidden-photos.json` next to `config.json`, so the folder must be writable by the web server user. In Docker without a mounted folder, both files are lost when the container is recreated.
+- Anyone who can open the slideshow can hide photos while the buttons are enabled.
 
 ## Photo manifest
 

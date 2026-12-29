@@ -63,7 +63,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     $action = $_POST['action'];
 }
 
-if ($action === 'update' || $action === 'reset' || $action === 'diagnostics') {
+if ($action === 'update' || $action === 'reset' || $action === 'diagnostics' || $action === 'unhide') {
     if (!ManagementAuth::verifyCsrfToken($csrf_token, $_POST['csrf_token'] ?? null)) {
         http_response_code(403);
         $message = 'Error: Invalid or missing CSRF token. Reload the page and try again.';
@@ -82,6 +82,21 @@ if ($action === 'update' || $action === 'reset' || $action === 'diagnostics') {
                 error_log('Unable to save configuration: ' . $e->getMessage());
                 $message = 'Error: Unable to save configuration';
             }
+        }
+    } elseif ($action === 'unhide') {
+        try {
+            $unhide_id = isset($_POST['asset']) && is_string($_POST['asset']) ? $_POST['asset'] : '';
+            if ($unhide_id === 'all') {
+                (new HiddenPhotos())->clear();
+            } else {
+                (new HiddenPhotos())->remove($unhide_id);
+            }
+            ManagementFlash::set('Hidden photos updated');
+            header('Location: management.php', true, 303);
+            exit;
+        } catch (Throwable $e) {
+            error_log('Unable to restore hidden photos: ' . $e->getMessage());
+            $message = 'Error: Unable to restore hidden photos';
         }
     } elseif ($action === 'reset') {
         try {
@@ -145,6 +160,16 @@ $show_clock = SettingsSchema::boolean(
     $configuration->get(Configuration::SHOW_CLOCK),
     SettingsSchema::DEFAULT_SHOW_CLOCK
 );
+$show_controls = SettingsSchema::boolean(
+    $configuration->get(Configuration::SHOW_CONTROLS),
+    SettingsSchema::DEFAULT_SHOW_CONTROLS
+);
+$hidden_photos = [];
+try {
+    $hidden_photos = array_reverse((new HiddenPhotos())->all());
+} catch (Throwable $e) {
+    error_log($e->getMessage());
+}
 $restrict_to_enabled = SettingsSchema::boolean(
     $configuration->get(Configuration::RESTRICT_TO_ENABLED),
     SettingsSchema::DEFAULT_RESTRICT_TO_ENABLED
@@ -203,6 +228,25 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
                 <?php endforeach; ?>
             </ul>
         </section>
+    <?php endif; ?>
+
+    <?php if ($hidden_photos !== []): ?>
+        <details id="hidden-photos" class="diagnostics">
+            <summary>Hidden photos (<?= count($hidden_photos) ?>)</summary>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                <input type="hidden" name="action" value="unhide">
+                <p><button type="submit" name="asset" value="all" class="btn-secondary" onclick="return confirm('Show all hidden photos again?')">Show all again</button></p>
+                <div class="album-grid">
+                    <?php foreach ($hidden_photos as $hidden_id): ?>
+                        <button type="submit" name="asset" value="<?= htmlspecialchars($hidden_id) ?>" class="album-card">
+                            <img src="thumbnail.php?asset=<?= rawurlencode($hidden_id) ?>" loading="lazy" alt="">
+                            <p>Show again</p>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+            </form>
+        </details>
     <?php endif; ?>
 
     <div class="album-toolbar">
@@ -332,6 +376,13 @@ $active_to = $active_hours['to'] ?? SettingsSchema::DEFAULT_ACTIVE_TO;
                     <select name="show_clock" id="show_clock">
                         <option value="true" <?= $show_clock ? 'selected' : '' ?>>On</option>
                         <option value="false" <?= !$show_clock ? 'selected' : '' ?>>Off</option>
+                    </select>
+                </div>
+                <div class="flex" style="flex:1; flex-direction: column;">
+                    <label for="show_controls">On-screen buttons</label>
+                    <select name="show_controls" id="show_controls">
+                        <option value="true" <?= $show_controls ? 'selected' : '' ?>>On</option>
+                        <option value="false" <?= !$show_controls ? 'selected' : '' ?>>Off</option>
                     </select>
                 </div>
             </div>

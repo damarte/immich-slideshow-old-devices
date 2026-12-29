@@ -23,6 +23,11 @@ var imageFailureCount = 0;
 var transitionTimeoutId = null;
 var showClock = false;
 var clockIntervalId = null;
+var hiddenIds = {};
+var armedAssetId = null;
+var armedTimeoutId = null;
+var controls = null;
+var controlsTimeoutId = null;
 
 /**
  * Initializes the slideshow
@@ -76,8 +81,9 @@ function initSlideshow(config) {
             loadPhotoInfo(photos[1].id);
         }
 
-        // Add click handler for pause/play
-        currentLink.addEventListener('click', togglePause);
+        // Add click handler for pause/play and the on-screen buttons
+        currentLink.addEventListener('click', handleTap);
+        initControls();
 
         // Start slideshow
         scheduleNextTransition();
@@ -324,7 +330,16 @@ function refreshManifest() {
 function applyManifest(data) {
     if (stopped || sleeping) return;
 
-    photos = data.photos;
+    // A photo hidden while this manifest was on its way may still be listed
+    var visible = [];
+    for (var i = 0; i < data.photos.length; i++) {
+        if (!hiddenIds[data.photos[i].id]) visible.push(data.photos[i]);
+    }
+    if (!visible.length) {
+        window.location.reload();
+        return;
+    }
+    photos = visible;
     totalPhotos = photos.length;
     infoCache = {};
     currentIndex = 0;
@@ -500,6 +515,136 @@ function togglePause(e) {
     } else {
         pauseIcon.classList.remove('visible');
         scheduleNextTransition();
+    }
+}
+
+/**
+ * On-screen buttons (SHOW_CONTROLS=true)
+ */
+function initControls() {
+    controls = document.getElementById('controls');
+    if (!controls) return;
+    // Any use of the buttons keeps them on screen a little longer
+    controls.addEventListener('click', showControls);
+    document.getElementById('btn-prev').addEventListener('click', function () {
+        this.blur();
+        if (interruptTransition()) previousImage();
+    });
+    document.getElementById('btn-next').addEventListener('click', function () {
+        this.blur();
+        if (interruptTransition()) nextImage();
+    });
+    document.getElementById('btn-hide').addEventListener('click', function () {
+        this.blur();
+        hideButtonPressed();
+    });
+}
+
+/**
+ * With on-screen buttons, the first tap only shows them. While they are
+ * visible (or when they are disabled) a tap pauses or resumes.
+ */
+function handleTap(e) {
+    if (controls && controls.className !== 'controls visible') {
+        if (e && typeof e.preventDefault === 'function') {
+            e.preventDefault();
+        }
+        showControls();
+        return;
+    }
+    togglePause(e);
+    if (controls) showControls();
+}
+
+function showControls() {
+    if (controlsTimeoutId) clearTimeout(controlsTimeoutId);
+    controls.className = 'controls visible';
+    controlsTimeoutId = setTimeout(function () {
+        controlsTimeoutId = null;
+        controls.className = 'controls';
+    }, 5000);
+}
+
+/**
+ * Lets a button act during a crossfade instead of being ignored.
+ * Returns false while a new manifest is loading: there is nothing to skip to yet.
+ */
+function interruptTransition() {
+    if (isTransitioning && !transitionTimeoutId) return false;
+    clearScheduledTimers();
+    isTransitioning = false;
+    return true;
+}
+
+/**
+ * The first press asks for confirmation, the second one hides the photo.
+ */
+function hideButtonPressed() {
+    if (stopped || sleeping) return;
+    var assetId = currentImg._assetId;
+    if (!assetId || hiddenIds[assetId]) return;
+    if (armedAssetId === assetId) {
+        disarmHideButton();
+        hidePhoto(assetId);
+        return;
+    }
+    disarmHideButton();
+    armedAssetId = assetId;
+    document.getElementById('btn-hide').className = 'armed';
+    armedTimeoutId = setTimeout(disarmHideButton, 4000);
+}
+
+function disarmHideButton() {
+    if (armedTimeoutId) clearTimeout(armedTimeoutId);
+    armedTimeoutId = null;
+    armedAssetId = null;
+    document.getElementById('btn-hide').className = '';
+}
+
+function hidePhoto(assetId) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/hide.php', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status === 200) {
+            removePhoto(assetId);
+            return;
+        }
+        // Not saved: keep the photo and flash the button
+        var button = document.getElementById('btn-hide');
+        button.className = 'failed';
+        setTimeout(function () {
+            if (button.className === 'failed') button.className = '';
+        }, 2000);
+    };
+    xhr.send('asset=' + encodeURIComponent(assetId));
+}
+
+/**
+ * Drops a hidden photo from the current cycle and leaves it if it is on screen.
+ */
+function removePhoto(assetId) {
+    hiddenIds[assetId] = true;
+    if (stopped || sleeping) return;
+    // The manifest on its way replaces the list; applyManifest filters the photo
+    if (isTransitioning && !transitionTimeoutId) return;
+
+    var onScreen = currentImg._assetId === assetId;
+    for (var i = photos.length - 1; i >= 0; i--) {
+        if (photos[i].id !== assetId) continue;
+        photos.splice(i, 1);
+        if (i <= currentIndex) currentIndex--;
+    }
+    totalPhotos = photos.length;
+    if (totalPhotos === 0) {
+        window.location.reload();
+        return;
+    }
+    if (onScreen) {
+        interruptTransition();
+        nextImage();
     }
 }
 

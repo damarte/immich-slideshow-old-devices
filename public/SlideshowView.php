@@ -15,6 +15,7 @@ class SlideshowView {
         $carousel_duration = $options->carouselDuration;
         $show_info = $options->showInfo;
         $show_clock = $options->showClock;
+        $show_controls = $options->showControls;
         $active_start = $options->activeHours->start();
         $active_end = $options->activeHours->end();
 
@@ -76,6 +77,20 @@ class SlideshowView {
         <?php endif; ?>
     </div>
     <div class="photo-info" id="photo-info"><span id="photo-date"></span><span id="photo-albums"></span></div>
+    <?php if ($show_controls): ?>
+        <div class="controls" id="controls">
+            <button type="button" id="btn-hide" aria-label="Hide photo">
+                <svg viewBox="0 0 24 24" width="30" height="30"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M4 3l16 18"/></svg>
+                <span>OK?</span>
+            </button>
+            <button type="button" id="btn-prev" aria-label="Previous photo">
+                <svg viewBox="0 0 24 24" width="30" height="30"><path d="M15 4l-8 8 8 8"/></svg>
+            </button>
+            <button type="button" id="btn-next" aria-label="Next photo">
+                <svg viewBox="0 0 24 24" width="30" height="30"><path d="M9 4l8 8-8 8"/></svg>
+            </button>
+        </div>
+    <?php endif; ?>
     <script>
         initSlideshow({
             photos: <?php echo $photos_json; ?>,
