@@ -317,7 +317,7 @@ Then set `MANAGEMENT_USER=admin` and `MANAGEMENT_PASSWORD='$2y$10$...'`. Environ
 
 ## On-screen buttons
 
-With `SHOW_CONTROLS=true` the slideshow shows arrows on the left and right sides to go back and forward, and an eye in the bottom-right corner to hide the current photo.
+With `SHOW_CONTROLS=true`, tapping the slideshow shows arrows on the left and right sides to go back and forward, and an eye in the bottom-right corner to hide the current photo. They disappear after 5 seconds without use. While they are visible, tapping the photo pauses or resumes the slideshow.
 
 - Hiding asks for confirmation: the first tap turns the button red (`OK?`), the second one within 4 seconds hides the photo.
 - Hidden photos are only left out of the slideshow (on every device) and `manifest.php`. Nothing is changed or deleted in Immich.

@@ -26,6 +26,8 @@ var clockIntervalId = null;
 var hiddenIds = {};
 var armedAssetId = null;
 var armedTimeoutId = null;
+var controls = null;
+var controlsTimeoutId = null;
 
 /**
  * Initializes the slideshow
@@ -79,8 +81,8 @@ function initSlideshow(config) {
             loadPhotoInfo(photos[1].id);
         }
 
-        // Add click handler for pause/play
-        currentLink.addEventListener('click', togglePause);
+        // Add click handler for pause/play and the on-screen buttons
+        currentLink.addEventListener('click', handleTap);
         initControls();
 
         // Start slideshow
@@ -520,7 +522,10 @@ function togglePause(e) {
  * On-screen buttons (SHOW_CONTROLS=true)
  */
 function initControls() {
-    if (!document.getElementById('controls')) return;
+    controls = document.getElementById('controls');
+    if (!controls) return;
+    // Any use of the buttons keeps them on screen a little longer
+    controls.addEventListener('click', showControls);
     document.getElementById('btn-prev').addEventListener('click', function () {
         this.blur();
         if (interruptTransition()) previousImage();
@@ -533,6 +538,31 @@ function initControls() {
         this.blur();
         hideButtonPressed();
     });
+}
+
+/**
+ * With on-screen buttons, the first tap only shows them. While they are
+ * visible (or when they are disabled) a tap pauses or resumes.
+ */
+function handleTap(e) {
+    if (controls && controls.className !== 'controls visible') {
+        if (e && typeof e.preventDefault === 'function') {
+            e.preventDefault();
+        }
+        showControls();
+        return;
+    }
+    togglePause(e);
+    if (controls) showControls();
+}
+
+function showControls() {
+    if (controlsTimeoutId) clearTimeout(controlsTimeoutId);
+    controls.className = 'controls visible';
+    controlsTimeoutId = setTimeout(function () {
+        controlsTimeoutId = null;
+        controls.className = 'controls';
+    }, 5000);
 }
 
 /**
