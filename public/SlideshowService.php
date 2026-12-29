@@ -5,11 +5,13 @@
  */
 class SlideshowService {
     private ImmichGateway $api;
+    private ?HiddenPhotos $hidden;
     /** @var callable(string): void */
     private $logger;
 
-    public function __construct(ImmichGateway $api, ?callable $logger = null) {
+    public function __construct(ImmichGateway $api, ?callable $logger = null, ?HiddenPhotos $hidden = null) {
         $this->api = $api;
+        $this->hidden = $hidden;
         $this->logger = $logger ?? static function (string $message): void {
             error_log($message);
         };
@@ -98,6 +100,14 @@ class SlideshowService {
 
         // Sources can overlap (e.g. an album and a date range): keep each photo once
         $photos = SourceParser::dedupePhotos($photos);
+
+        $hidden_ids = $this->hidden === null ? [] : array_flip($this->hidden->all());
+        if ($hidden_ids !== []) {
+            $photos = array_values(array_filter(
+                $photos,
+                static fn(array $photo): bool => !isset($hidden_ids[$photo['id']])
+            ));
+        }
 
         if (empty($photos)) {
             throw new SlideshowException('No photos found in the specified album(s)');

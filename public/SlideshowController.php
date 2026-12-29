@@ -80,7 +80,7 @@ class SlideshowController {
         return $this->service ?? new SlideshowService(new ImmichApi(
             $this->configuration->getString(Configuration::IMMICH_URL),
             $this->configuration->getString(Configuration::IMMICH_API_KEY)
-        ));
+        ), null, new HiddenPhotos());
     }
 
     /**

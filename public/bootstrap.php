@@ -17,6 +17,7 @@ require_once __DIR__ . '/ImmichGateway.php';
 
 require_once __DIR__ . '/Configuration.php';
 require_once __DIR__ . '/AssetId.php';
+require_once __DIR__ . '/HiddenPhotos.php';
 require_once __DIR__ . '/Color.php';
 require_once __DIR__ . '/SourceParser.php';
 require_once __DIR__ . '/ActiveHours.php';

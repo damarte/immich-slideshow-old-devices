@@ -14,7 +14,8 @@ final class SlideshowOptions {
         public bool $randomOrder,
         public string $statusBarStyle,
         public string $orientation,
-        public bool $showClock = false
+        public bool $showClock = false,
+        public bool $showControls = false
     ) {
     }
 
@@ -97,6 +98,12 @@ final class SlideshowOptions {
             SettingsSchema::DEFAULT_SHOW_CLOCK
         );
 
+        // No query override: hide.php only follows the saved setting
+        $show_controls = SettingsSchema::boolean(
+            $configuration->get(Configuration::SHOW_CONTROLS),
+            SettingsSchema::DEFAULT_SHOW_CONTROLS
+        );
+
         return new self(
             (string)$album_id,
             $carousel_duration,
@@ -107,7 +114,8 @@ final class SlideshowOptions {
             $random_order,
             $status_bar_style,
             $orientation,
-            $show_clock
+            $show_clock,
+            $show_controls
         );
     }
 }
